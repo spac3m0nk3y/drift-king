@@ -2,11 +2,13 @@ const assert=require('node:assert/strict')
 const noop=()=>{}, context=new Proxy({},{get:()=>noop})
 const elements={}
 const document={createElement:()=>({getContext:()=>context}),documentElement:{style:{setProperty:noop}},querySelectorAll:()=>[],getElementById:id=>elements[id]??={setAttribute:noop,classList:{toggle:noop},getContext:()=>context}}
-const localStorage={getItem:()=>null,setItem:noop}
+const storage=new Map()
+const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
 for(let vehicle=0;vehicle<3;vehicle++){
+career=freshCareer()
 show('title')
 _pressed.add('Space');frame()
 assert.equal(state,'garage')
@@ -40,6 +42,7 @@ assert(progress>=3*N)
 assert(['won','over'].includes(state))
 draw();startRound();assert.equal(score,0);assert.equal(count,3)
 }
+career=freshCareer();startRound()
 const box={x:0,y:0,a:0,id:0}
 assert(contact(box,{...box,x:56}))
 assert.equal(contact(box,{...box,y:25}),null)
@@ -76,6 +79,8 @@ assert.equal(v,0)
 assert.equal(best,oldBest)
 assert.equal($('over-title').textContent,'BREAKDOWN')
 assert.match($('over-detail').textContent,/forfeited/)
+startRound();assert.equal(state,"over")
+show("garage");buy(3)
 startRound()
 assert.equal(damage,0)
 assert.equal(sparks.length,0)
@@ -86,4 +91,90 @@ v=330
 collisions(STEP)
 assert(damage>0)
 console.log('Contact, damage, breakdown, restart and wall checks passed')
+career=freshCareer();choose(0)
+for(let round=1;round<=9;round++){
+ show('garage')
+ startRound()
+ damage=30;place=2
+ endRound(false,{})
+ show('garage');buy(3)
+ assert.equal(current().damage,0)
+ for(let path=0;path<2;path++)buy(path)
+}
+assert.equal(career.round,10)
+assert.deepEqual(current().levels,[3,3,0])
+assert.equal(career.cash,120)
+assert.deepEqual(saved.get("championship",null),career)
+buy(0);buy(2)
+assert.equal(career.cash,120)
+assert.deepEqual(saved.get("championship",null),career)
+assert(tuning().speed>fleet[0].speed)
+choose(1);assert.deepEqual(current().levels,[0,0,0])
+choose(0);career.cash=4800
+const before=tuning()
+for(let i=0;i<3;i++)buy(2)
+assert.deepEqual(tuning(),{...before,drift:1.75})
+startRound();place=2;endRound(false,{})
+assert(!career.champion);assert.equal(career.round,10)
+console.log('Economy, upgrades, repairs and title eligibility passed')
+career=freshCareer()
+const courses=new Set()
+for(let round=1;round<=10;round++){
+ show('garage');buy(3)
+ for(let path=0;path<2;path++)buy(path)
+ startRound()
+ assert.equal(track,round)
+ courses.add(N)
+ _held.clear();_held.set('w','w')
+ for(let i=0;i<18000&&state==='playing';i++){
+  const p=at(progress+30),delta=atan2(p.y-y,p.x-x)-a
+  _held.delete('turn')
+  if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
+  update(STEP)
+ }
+ console.log(track,N,place,damage,career.cash,current().levels)
+ assert(progress>=3*N)
+ assert.equal(career.champion,round===10)
+}
+assert.equal(courses.size,10)
+assert.equal($('over-title').textContent,'DRIFT KING')
+career=freshCareer()
+show('title')
+$('openGarage').onclick()
+assert.equal(state,'garage')
+$('race').onclick()
+damage=25;place=1
+endRound(true,{})
+assert.equal($('nextRace').textContent,'Next race')
+$('pit').onclick()
+$('repair').onclick()
+assert.equal(current().damage,0)
+$('upgrade0').onclick()
+assert.equal(current().levels[0],1)
+assert.equal(career.cash,200)
+assert.match($('receipt').textContent,/Paid/)
+$('back').onclick()
+assert.equal(state,'won')
+assert.match($('balance').textContent,/200 available/)
+$('nextRace').onclick()
+assert.equal(track,2)
+assert.equal(state,'playing')
+damage=100;endRound(false,{})
+assert($('nextRace').disabled)
+$('pit').onclick()
+$('repair').onclick()
+$('back').onclick()
+assert.equal(state,'over')
+assert.equal($('nextRace').textContent,'Retry race')
+$('mainMenu').onclick()
+assert.equal(state,'title')
+show('garage');const original=JSON.stringify(career)
+for(let i=0;i<3;i++){
+ choose(i)
+ for(const level of [1,2,3,null]){
+  $("preview").onclick();assert.equal(preview,level);draw()
+ }
+}
+assert.equal(JSON.stringify(career),original)
+console.log('Between-race menu and purchases passed')
 `)

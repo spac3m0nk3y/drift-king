@@ -24,7 +24,7 @@
 #title h1{font:italic 1000 min(16vw,23vh)/.79 Arial,sans-serif;letter-spacing:-.085em;color:white;transform:skew(-5deg);margin:5vh 0;text-shadow:0 .045em #11152a}
 b{color:var(--lime)}
 #title p{font:bold clamp(11px,1.35vw,18px) monospace;letter-spacing:.08em}
-#title strong{display:inline-block;background:var(--lime);color:#101323;padding:15px 28px;transform:skew(-9deg);margin:3vh 0;font:bold 18px monospace}
+#title button{cursor:pointer;border:0;display:inline-block;background:var(--lime);color:#101323;padding:15px 28px;transform:skew(-9deg);margin:3vh 0;font:bold 18px monospace}
 #hud{color:white;background:#101327ef;padding:12px;font:bold clamp(11px,2vw,20px) monospace;border-bottom:3px solid var(--lime)}
 body:has(#title.show) #hud{display:none}
 .screen:not(#title) h1{font-size:min(9vw,60px)}
@@ -38,20 +38,58 @@ body:has(#garage.show) #hud{display:none}
 #garage button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
 #garage #race{background:var(--lime);color:#101323;margin-top:2vh}
 #garage button:hover{border-color:white}
+#garage{grid-template-columns:55% 45%;align-content:center;padding:0 4vw;gap:0}
+#garage .bay{height:84vh;display:flex;flex-direction:column;justify-content:space-between}
+#garage .shop{width:100%;box-sizing:border-box;padding:3vh 2vw;background:#131827ee;border:1px solid #42495e;text-align:left}
+#garage .shop button{display:block;width:100%;text-align:left;padding:1.5vh 1vw;transform:none;white-space:pre;font-size:min(1.38vw,2.5vh)}
+#garage .shop p,#garage .bay p{font-size:min(1.2vw,2.1vh);color:#c8ccdb}
+#garage .bay button{font-size:min(1.2vw,2.3vh);padding:1.5vh 1vw}
+#garage button:disabled{cursor:default;background:#191e2c;color:#a5acbd;border-color:#33394a}
+#garage #race{text-align:center}
+#garage #race:disabled{background:#ff7968}
+#garage #wallet{font:bold min(4vw,6vh) monospace;display:block;margin-bottom:2vh}
+#garage #model{font-size:min(5vw,8vh)}
+#garage #event{font-size:min(1.8vw,3vh)}
+#garage #repair{margin-bottom:2vh}
+@media(max-aspect-ratio:1/1){
+ #garage{grid-template-columns:100%}
+ #garage .bay{height:39vh}
+ #garage .shop{padding:1vh 3vw}
+ #garage .shop button,#garage .bay button,#garage #event{font-size:min(3.4vw,1.9vh);padding:1vh 1vw}
+ #garage .shop p,#garage .bay p{font-size:min(3vw,1.6vh);margin:.5vh 0}
+ #garage #wallet,#garage #repair{margin-bottom:1vh}
+ #garage #race{margin-top:1vh}
+}
+#over .menu{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+#over button{background:#20273a;color:white;border:1px solid #626b82;padding:12px;cursor:pointer;font:bold 15px monospace}
+#over #pit{background:var(--lime);color:#101323}
+#over button:disabled{opacity:.55;cursor:default}
+.screen button:focus-visible,.screen button:enabled:hover{outline:2px solid white;outline-offset:3px}
+#garage #back{background:transparent;padding:.5vh 1vw}
+#garage #receipt{color:var(--lime)}
+#over>div{max-width:85vw;padding:3vh 3vw}
 </style></head><body>
 <canvas id="road"></canvas>
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
 <div id="title" class="screen show"><div>
-<p><b>/// 01</b>　SUNSET PINES　 /　 3 LAPS</p>
+<p><b>/// 10 RACES</b>　CHAMPIONSHIP　 /　 3 LAPS</p>
 <h1>DRIFT<br><b>KING</b></h1>
-<p>WIN THE RACE. BEAT YOUR DRIFT BEST.</p>
-<strong>SPACE　 /　 CHOOSE CAR</strong>
+<p>BUILD YOUR CAR. WIN THE TITLE.</p>
+<button id="openGarage">SPACE　 /　 GARAGE</button>
 <p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p>
 </div></div>
 <section id="garage" class="screen">
-<div><b>DRIFT KING　 /　 SELECT VEHICLE</b><h1 id="model"></h1><p id="spec"></p></div>
+<div class="bay"><div><b id="event"></b><h1 id="model"></h1><p id="spec"></p></div>
 <div><button id="pick0">Toyota AE86</button> <button id="pick1">Nissan 240Z</button> <button id="pick2">Mazda RX-7</button>
-<br><button id="race">SPACE　 /　 START RACE</button><p>← →　 Select　　 Esc　 Back</p></div>
+<p>← → Select car</p><button id="preview"></button> <button id="back">Esc / Back</button></div></div>
+<div class="shop">
+<b id="wallet"></b><p id="receipt" role="status"></p>
+<button id="repair"></button>
+<button id="upgrade0"></button><p>+40 power and +8 km/h per level</p>
+<button id="upgrade1"></button><p>Quicker steering and more grip</p>
+<button id="upgrade2"></button><p id="aero"></p>
+<button id="race"></button><p id="goal"></p>
+</div>
 </section>
 <div id="paused" class="screen"><div>
   <h1>PAUSED</h1>
@@ -61,13 +99,18 @@ body:has(#garage.show) #hud{display:none}
 
 <div id="over" class="screen"><div>
   <h1 id="over-title">GAME OVER</h1>
-  <p id="over-detail"></p>
+  <p id="over-detail"></p><p id="payout"></p>
   <p id="over-best" class="key"></p>
-  <p>Press <span class="key">Space</span> to choose a car</p>
+  <p id="balance"></p>
+  <div class="menu">
+    <button id="pit">Space / Garage · Repairs &amp; upgrades</button>
+    <button id="nextRace"></button>
+    <button id="mainMenu">Main menu</button>
+  </div>
 </div></div>
 
 <div id="help" class="screen"><div>
-  <h1>CONTROLS</h1><p>Avoid hard hits. At 100% damage you forfeit the race.</p>
+  <h1>CONTROLS</h1><p>Finish to advance. At 100% damage, retry the race.</p><p>Garage · 1–3 upgrade the selected car · R repairs at $4 per 1%</p><p>Earn $1 per 50 drift points, up to $200 per finish.</p>
   <table>
     <tr><td class="key">← → / A D</td><td>Steer</td></tr><tr><td class="key">↑ ↓ / W S</td><td>Throttle, brake, reverse</td></tr><tr><td class="key">Space</td><td>Slide, straighten to bank</td></tr><tr><td class="key">R</td><td>Return to road</td></tr>
     <tr><td class="key">Space</td><td>Start, play again</td></tr>
@@ -141,6 +184,10 @@ let _inStep = false;
 const isHeld = action => [..._held.values()].some(key => ACTIONS[action].includes(key));
 const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
 addEventListener('keydown', event => {
+  if(event.key==='Enter' && event.target.closest?.('button')){
+    if(event.repeat)event.preventDefault()
+    return
+  }
   const key = (event.repeat && _held.get(event.code)) || keyBinding(event);
   if (Object.values(ACTIONS).flat().includes(key)) event.preventDefault();
   const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(key));
@@ -213,6 +260,18 @@ function at(p,lane=0){
 function build(){
  // Sample a closed Catmull-Rom curve every four world units.
  const nodes=[[500,1300],[500,640],[880,340],[1530,650],[2230,330],[2680,650],[2400,1140],[2760,1750],[2350,2120],[1690,1800],[1170,2150],[550,1940]]
+ route.length=0
+ track=career.round
+ // Deepen the esses and add alternating chicanes as the field gets faster.
+ const d=track-1
+ nodes[3][1]+=d*34
+ nodes[6][0]-=d*42
+ nodes[9][1]-=d*33
+ nodes[2][0]+=65*sin(d*1.7)
+ nodes[10][0]-=d*18
+ if(track>=4)nodes.splice(7,1,[2640,1500],[2740,1900])
+ if(track>=7)nodes.splice(3,1,[1340,610+d*30],[1720,510+d*30])
+ if(track>=9)nodes.splice(11,1,[1810,1480],[1480,1650-d*14])
  const n=nodes.length
  for(let i=0;i<n;i++)for(let j=0;j<1600;j++){
   const t=j/1600
@@ -308,7 +367,7 @@ function collisions(dt){
  for(const [i,b] of bots.entries()){
   b.cooldown=(b.cooldown||0)-dt
   const before=at(b.p,b.lane)
-  b.p+=dt*(321-25*i+12*Math.floor(b.p/N)+17*sin(clock+i))/4.22
+  b.p+=dt*(321+16*(track-1)-25*i+12*Math.floor(b.p/N)+17*sin(clock+i))/4.22
   if(b.p>progress)place++
   const p=at(b.p,b.lane)
   const hit=contact({x,y,a,id:selected},{...p,id:i})
@@ -327,7 +386,7 @@ function collisions(dt){
   b.lane+=shift
   x+=nx*(depth+side*shift);y+=ny*(depth+side*shift)
   if(closing>0){
-   v=Math.max(-148,Math.min(fleet[selected].speed,v+closing*along*.55))
+   v=Math.max(-148,Math.min(tune.speed,v+closing*along*.55))
    b.lane+=Math.sign(b.lane)*dt*(Math.abs(b.lane)<82?46:0)
   }
  }
@@ -347,7 +406,9 @@ function collisions(dt){
  }
 }
 function reset(){
- damage=hitTime=wallDelay=sparks.length=0
+ tune=tuning()
+ damage=current().damage
+ hitTime=wallDelay=sparks.length=0
  progress=-80;recover();bots.length=0
  for(let i=0;i<3;i++)bots.push({p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
  x-=48;score=clock=flash=grace=0;marks.length=smoke.length=0;count=3;place=4
@@ -367,11 +428,10 @@ function update(dt){
   if(d<near){near=d;next=progress+j}
  }
  progress=next
- const tune=fleet[selected]
  const off=near>119,hand=isHeld('action'),steer=+isHeld('right')-isHeld('left')
- v+=(isHeld('down')?(v>0?-580:-180):isHeld('up')?305:0)*dt
+ v+=(isHeld('down')?(v>0?-580:-180):isHeld('up')?tune.power:0)*dt
  v=Math.max(-148,Math.min(tune.speed,v*Math.exp(-dt*(off?3.5:hand?1.15:isHeld('up')?.46:.87))))
- a+=steer*Math.min(1,Math.abs(v)/100)*Math.sign(v)*(hand?3.05:tune.turn)*dt
+ a+=steer*Math.min(1,Math.abs(v)/100)*Math.sign(v)*(hand?tune.steer:tune.turn)*dt
  heading+=(a-heading)*(1-Math.exp(-dt*(hand?tune.grip:10)))
  x+=cos(heading)*v*dt;y+=sin(heading)*v*dt
  collisions(dt)
@@ -379,7 +439,7 @@ function update(dt){
  const slip=Math.abs(a-heading)
  if(off)combo=0
  else if(slip>.29&&v>135&&cos(heading-at(progress).a)>.2){
-  combo+=slip*v*dt;grace=.36
+  combo+=slip*v*dt*tune.drift;grace=.36
   if(Math.floor(clock*30)!==Math.floor((clock-dt)*30)){
    marks.push({x,y,a});if(marks.length>600)marks.shift()
    smoke.push({x:x-22*cos(a),y:y-22*sin(a),life:1})
@@ -392,7 +452,7 @@ function update(dt){
  while(smoke[0]?.life<=0)smoke.shift()
  if(progress>=3*N){
   score+=Math.round(combo);combo=0
-  endRound(place===1,{title:place===1?'DRIFT KING':'FINISH',detail:'P'+place+' / 4　 ·　 '+clock.toFixed(2)+' s　 ·　 '+formatScore(score)+' drift points'})
+  endRound(place===1,{title:place===1?(track===10?'DRIFT KING':'RACE WON'):'FINISH',detail:'P'+place+' / 4　 ·　 '+clock.toFixed(2)+' s　 ·　 '+formatScore(score)+' drift points'})
  }
 }
 // Orthographic projection. Local axes are forward, right and height.
@@ -402,18 +462,91 @@ const fleet=[
  {name:'Nissan 240Z',paint:'#ff8735',shade:'#c4431b',spec:'Long slides  /  Loose rear',speed:530,turn:2.12,grip:2.85},
  {name:'Mazda RX-7',paint:'#ff395b',shade:'#b0143b',spec:'High speed  /  Strong grip',speed:565,turn:2.03,grip:3.85}
 ]
+const circuits=['Sunset Pines','Copper Bend','Twin Lakes','Cedar Run','Red Rock Pass','Granite Loop','Viper Valley','Switchback Ridge','Black Peak','Crown Circuit']
+const prices=[850,1550,2400]
+const packages=['Engine','Tires + suspension','Aero']
+const freshCareer=()=>({round:1,cash:0,champion:false,cars:fleet.map(()=>({damage:0,levels:[0,0,0]}))})
+const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
+let career=saved.get('championship',null)
+if(!career||!valid(career.round,10)||!career.round||!valid(career.cash,Number.MAX_SAFE_INTEGER)||
+ !Array.isArray(career.cars)||career.cars.length!==3||!career.cars.every(c=>valid(c?.damage,100)&&
+ Array.isArray(c.levels)&&c.levels.length===3&&c.levels.every(n=>valid(n,3))))career=freshCareer()
+const current=()=>career.cars[selected]
+const money=n=>'$'+n.toLocaleString('en-US')
+function saveCareer(){saved.set('championship',career)}
+function tuning(){
+ const [power,handling,aero]=current().levels,base=fleet[selected]
+ return {speed:base.speed+25*power,power:305+40*power,turn:base.turn+.15*handling,
+  grip:base.grip+.18*handling,steer:3.05+.15*handling,drift:1+.25*aero}
+}
+let track=0,tune
+function reward(round,rank,points,wreck){
+ return wreck?400:800+50*(round-1)+[350,200,100,0][rank-1]+Math.min(200,Math.floor(points/50))
+}
+let preview=null
+const kitNames=['Stock','Street Lip','Widebody','GT Attack']
+function previewLabel(){
+ $('preview').textContent=preview===null?'Preview aero':kitNames[preview]+' ×'+(1+preview*.25).toFixed(2)+' · Next'
+}
+$('preview').onclick=()=>{
+ preview=preview===3?null:(preview??0)+1
+ previewLabel()
+}
+function garage(){
+ preview=null
+ previewLabel()
+ const car=current(),repair=car.damage*4
+ $('event').textContent='RACE '+career.round+' / 10   ·   '+circuits[career.round-1]
+ $('wallet').textContent=money(career.cash)
+ $('receipt').textContent=car.damage===100?'Repair or select another car':'Select a package to buy the next level'
+ $('goal').textContent=career.champion?'DRIFT KING  /  Championship won':career.round===10?'Win this race to become Drift King':'Finish to advance • Win race 10 for the title'
+ $('repair').textContent='R   Repair · '+car.damage+'% damage   /   '+money(repair)
+ $('repair').disabled=!repair||repair>career.cash
+ $('race').disabled=car.damage===100
+ $('race').textContent=car.damage===100?'REPAIR REQUIRED':career.champion?'SPACE   /   REMATCH':'SPACE   /   START RACE'
+ car.levels.forEach((level,i)=>{
+  const button=$('upgrade'+i),cost=prices[level]
+  button.textContent=(i+1)+'   '+packages[i]+'   ·   '+level+'/3    '+(cost?money(cost):'MAX')
+  button.disabled=!cost||career.cash<cost
+ })
+ $('aero').textContent='Cosmetic kit • Drift ×'+tuning().drift.toFixed(2)
+}
+function buy(i){
+ if(state!=='garage')return
+ const car=current(),cost=i===3?car.damage*4:prices[car.levels[i]]
+ if(!cost||cost>career.cash){
+  $('receipt').textContent=cost?'Need '+money(cost-career.cash)+' more':i===3?'No repairs needed':'Already fully upgraded'
+  return
+ }
+ career.cash-=cost
+ if(i===3)car.damage=0
+ else car.levels[i]++
+ saveCareer();garage();sound(510,.12,'sine',920)
+ $('receipt').textContent=(i===3?'Repaired':packages[i]+' level '+car.levels[i])+' · Paid '+money(cost)
+}
+for(let i=0;i<3;i++)$('upgrade'+i).onclick=()=>buy(i)
+$('repair').onclick=()=>buy(3)
 let selected=saved.get('vehicle',0)
 if(!Number.isInteger(selected)||!fleet[selected])selected=0
 function choose(i){
  selected=(i+3)%3
+ garage()
  $('model').textContent=fleet[selected].name
  $('spec').textContent=fleet[selected].spec
  for(let k=0;k<3;k++)$('pick'+k).setAttribute('aria-pressed',String(k===selected))
 }
 for(let i=0;i<3;i++)$('pick'+i).onclick=()=>choose(i)
-$('race').onclick=()=>{_unlockSound();startRound()}
+let garageFrom='title'
+function openGarage(){
+ garageFrom=state
+ show('garage')
+}
+$('openGarage').onclick=$('pit').onclick=openGarage
+$('back').onclick=()=>show(garageFrom)
+$('mainMenu').onclick=()=>show('title')
+$('nextRace').onclick=$('race').onclick=()=>{_unlockSound();startRound()}
 choose(selected)
-function car(c,angle,id,paint,shade,vertical=tilt){
+function car(c,angle,id,paint,shade,vertical=tilt,kit=0){
  const ca=cos(angle),sa=sin(angle),up=Math.sqrt(1-vertical*vertical)
  function point([u,v,z]){
   return [u*ca-v*sa,(u*sa+v*ca)*vertical-z*up]
@@ -460,8 +593,41 @@ function car(c,angle,id,paint,shade,vertical=tilt){
   }else end(endX,s*5,s*11,7,9.5,front>0?'#fffbd3':'#ff3039')
  }
  end(endX,-3,3,4,6,'#ecead6')
+ // Molded skirts and a deeper bumper, then flared arches and a splitter.
+ const flare=kit===3?3.2:kit===2?1.8:0
+ if(kit){
+  const y=side*(width+flare)
+  panel(tail,nose,1,5,shade,y)
+  panel(tail,nose,1,1.8,dark,y)
+  face(paint,[-13,y,1.8],[12,y,1.8],[14,y,5],[-10,y,3])
+  const lip=endX+front*(kit===3?3:1)
+  const span=width+flare
+  deck(Math.min(lip,endX),Math.max(lip,endX),span,2,dark)
+  end(lip,-span,span,1,2,dark)
+  end(endX,-span,span,2,6,paint)
+  face(dark,[endX,-7,2],[endX,7,2],[endX,6,5.6],[endX,-6,5.6])
+  for(const s of [-1,1]){
+   end(endX,s*8,s*(span-1),2.5,5,dark)
+   if(kit===3)end(lip,s*7,s*span,1,1.5,lime)
+  }
+  if(kit>=2){
+   for(const axle of [-18,zcar?20:18]){
+    panel(axle-8,axle+8,3,8,shade,y)
+    for(let j=0;j<8;j++){
+     const arch=(k,r,w)=>[axle+r*cos(k*PI/8),w,5+r*sin(k*PI/8)]
+     face(paint,arch(j,8,side*width),arch(j+1,8,side*width),arch(j+1,7,y),arch(j,7,y))
+     face(shade,arch(j,7,y),arch(j+1,7,y),arch(j+1,6,y),arch(j,6,y))
+    }
+   }
+   face(dark,[-10,y,4],[-7,y,4],[-3,y,7],[-10,y,6])
+   if(kit===3){
+    panel(-12,12,1.6,2.2,lime,y)
+    for(const h of [3,5])face(dark,[nose-5,y,h],[nose+2,y,h-1],[nose-1,y,h+1])
+   }
+  }
+ }
  for(const x of [-18,zcar?20:18]){
-  const y=width*side
+  const y=(width+flare)*side
   disc(x,y,5,6.3,dark)
   disc(x,y,5,4,rim)
   disc(x,y,5,3.35,dark)
@@ -480,6 +646,15 @@ function car(c,angle,id,paint,shade,vertical=tilt){
   const y=s*(width-2)
   face(zcar?'#ffffff50':'#00000025',[nose-2,y,11],[nose-2,y-s*4,11],[nose-7,y-s*4,11],[nose-7,y,11])
  }
+ if(kit>=2){
+  const start=zcar?9:15
+  deck(start,nose-1,width-2,11.1,kit===3?'#262e40':shade)
+  for(let j=0;j<3;j++){
+   const u=start+2+j*2.4
+   face(dark,[u,-6,11],[u,6,11],[u+1.5,5,11],[u+1.5,-5,11])
+   if(kit===3)deck(u,u+.35,6,11,'#687589')
+  }
+ }
  const back=zcar?-27:-25,hood=zcar?8:15,rear=panda?-15:-12,top=zcar?-2:4
  const w=width-1,t=w-2
  const roofX=front>0?top:rear,baseX=front>0?hood:back
@@ -490,15 +665,32 @@ function car(c,angle,id,paint,shade,vertical=tilt){
  face(glass,[-6,side*w,12],[hood-3,side*w,12],[top-1,side*t,roof-1],[-6,side*t,roof-1])
  deck(rear,top,t,roof,paint)
  deck(rear,top,t-.7,roof,'#ffffff22')
- if(rx){
+ if(kit===3){
+  for(const y of [-8,8]){
+   face(dark,[-29,y,11],[-25,y,11],[-29,y,24],[-31,y,24])
+   panel(-31,-29,22,24,'#74829a',y)
+  }
+  deck(-34,-27,17,24,dark)
+  end(front>0?-27:-34,-17,17,23,24,'#4f586d')
+  panel(-35,-26,21,26,shade,side*17)
+  panel(-35,-26,24,25,lime,side*17)
+ }else if(kit===2){
+  for(const y of [-11,11])panel(-29,-25,11,18,shade,y)
+  deck(-31,-25,14,18,paint)
+  end(front>0?-25:-31,-14,14,16.5,18,shade)
+ }else if(kit===1&&!rx){
+  deck(-31,-26,width,13,paint)
+  end(front>0?-26:-31,-width,width,11,13,shade)
+ }else if(rx){
   for(const y of [-7,7])panel(-27,-25,11,16,shade,y)
   deck(-29,-25,13,16,paint)
   end(-27+2*front,-13,13,15,16,shade)
  }
 }
 function showroom(c,w,h,title){
- const cx=title?w*.76:w/2,cy=title?h*.55:h*.49
- const size=Math.min(w/(title?145:87),h/(title?74:90))
+ const portrait=w<=h
+ const cx=title?w*.76:portrait?w*.5:w*.293,cy=title?h*.55:portrait?h*.25:h*.52
+ const size=Math.min(w/(title?145:portrait?95:170),h/(title?74:portrait?195:90))
  const model=fleet[selected]
  rect(c,'#101321',0,0,w,h)
  c.save();c.translate(cx,cy);c.scale(size,size)
@@ -510,7 +702,7 @@ function showroom(c,w,h,title){
   c.beginPath();c.ellipse(0,y,r,r*.32,0,0,PI*2);c.fillStyle=color;c.fill()
  }
  c.save();c.scale(1,.38);c.rotate(.69);rect(c,'#090c17cc',-30,-13,62,28,6);c.restore()
- car(c,.69+.13*sin(performance.now()/1600),selected,model.paint,model.shade,.38)
+ car(c,.69+.13*sin(performance.now()/1600),selected,model.paint,model.shade,.38,(!title&&preview!==null)?preview:current().levels[2])
  c.restore()
 }
 function draw(){
@@ -524,7 +716,7 @@ function draw(){
   gain.gain.setTargetAtTime(!_muted&&state==='playing'?.035:0,_audio.currentTime,.04)
  }
  $('rank').textContent='P'+place+' / 4'
- $('lap').textContent='LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
+ $('lap').textContent='R'+track+'  LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
  if(title||state==='garage'){showroom(c,w,h,title);return}
  const zoom=Math.max(.52,Math.min(w/760,h/540))
  c.save();rect(c,'#194e48',0,0,w,h)
@@ -550,7 +742,7 @@ function draw(){
   if(Math.abs(p.sx)>w/(2*zoom)+50||Math.abs(p.sy)>h/(2*zoom)+60)continue
   c.save();c.translate(p.sx,p.sy)
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id])
+  car(c,p.a+yaw,p.id,p.paint,p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player?current().levels[2]:0)
   if(p.player){
    c.fillStyle=lime;c.beginPath();c.moveTo(-8,-45);c.lineTo(8,-45);c.lineTo(0,-36);c.fill()
   }
@@ -602,10 +794,18 @@ $('best').textContent = best === null ? '—' : formatScore(best);
 
 function show(next) {
   state = next;
+  if(next==='garage')garage()
+  if(next==='won'||next==='over'){
+    $('balance').textContent=money(career.cash)+' available  ·  '+fleet[selected].name+'  ·  '+current().damage+'% damage'
+    $('nextRace').disabled=current().damage===100
+    $('nextRace').textContent=current().damage===100?'Repair required':track<career.round?'Next race':career.champion?'Rematch':'Retry race'
+  }
   for (const id of ['title', 'garage', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
 }
 
 function startRound() {
+  if(current().damage===100)return
+  if(track!==career.round)build()
   saved.set('vehicle',selected)
   reset();
   _stepPressed.clear();               // the key that started the round is not its first move
@@ -616,6 +816,14 @@ function startRound() {
 
 function endRound(won, { title, detail } = {}) {
   if (state !== 'playing') return;
+  const cash=reward(track,place,score,damage===100)
+  current().damage=damage
+  career.cash+=cash
+  if(damage<100&&track<10)career.round++
+  if(track===10&&won)career.champion=true
+  saveCareer()
+  const outcome=damage===100?'Retry race '+track:track<10?'Next up · '+circuits[track]:won?'Championship won':'Finish first to claim the title'
+  $('payout').textContent='+'+money(cash)+'   /   '+damage+'% damage   /   '+outcome
   // A first round that scored nothing sets no best worth cheering.
   const isBest = damage<100 && (BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0));
   if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
@@ -644,11 +852,15 @@ function frame() {
   } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
     history.back();                                      // back to Game Vibes, which opened the game
   } else if (state === 'title' || state === 'over' || state === 'won') {
-    if (wasPressed('action') || wasClicked(0)) show('garage')
+    if (wasPressed('action')) openGarage()
   } else if(state==='garage'){
-    if(wasPressed('pause'))show('title')
+    if(wasPressed('pause'))show(garageFrom)
     else if(wasPressed('left'))choose(selected-1)
     else if(wasPressed('right'))choose(selected+1)
+    else if(wasPressed('recover'))buy(3)
+    else if(_pressed.has('Digit1'))buy(0)
+    else if(_pressed.has('Digit2'))buy(1)
+    else if(_pressed.has('Digit3'))buy(2)
     else if(wasPressed('action'))startRound()
   } else if (state === 'paused') {
     if (wasPressed('pause')) show('playing');
