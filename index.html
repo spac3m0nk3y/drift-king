@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drift King</title>
-<meta name="description" content="Three laps at Sunset Pines">
+<meta name="description" content="Race ten circuits for the Drift King title or chase your ghost in Time Trial.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
   canvas { display: block; }
@@ -78,10 +78,6 @@ body:has(#garage.show) #hud{display:none}
  #touch button,#paused button{touch-action:none;border:1px solid #ffffff65;border-radius:13px;background:#101327df;color:white;font:bold 13px monospace;min-height:44px;padding:0 12px}
  #touch .pad{position:absolute;bottom:12px;display:flex;gap:6px;--key:clamp(48px,min(15vw,17vh),84px)}
  #touch .pad button{width:var(--key);height:var(--key);padding:0}
- #steer{left:10px}
- #touch #steer button{font-size:28px}
- #pedals{right:10px}
- #touch #drift{position:absolute;right:0;bottom:calc(100% + 6px);width:100%;height:max(44px,var(--key)*.72);color:var(--lime)}
  #touch #gas,#paused button{background:var(--lime);color:#101327}
  #touch button[aria-pressed=true],#touch button:active{background:white!important;color:#12152a!important;transform:scale(.94)}
  #tools{position:absolute;top:42px;right:8px;display:flex;gap:5px}
@@ -105,20 +101,68 @@ body:has(#garage.show) #hud{display:none}
   #garage .bay{height:96vh}
  }
 }
+body:has(.cinematic.show,#trials.show,#timed.show) #hud{display:none}
+.cinematic.screen{background:linear-gradient(180deg,#08071870,transparent 40%,#08071899);color:white}
+.cinematic.screen>div{background:none;border:none;padding:0;width:100%;height:86%;display:flex;align-items:center;flex-direction:column}
+.cinematic.screen h1{font:italic 1000 min(14vw,19vh)/1 Arial,sans-serif;color:white;letter-spacing:-.08em;text-shadow:0 .055em #ff335d;animation:arrival .8s ease-out}
+.cinematic em{color:var(--lime)}
+#intro b{max-width:55%}
+.cinematic b{letter-spacing:.15em;font-size:clamp(10px,2vw,16px)}
+@keyframes arrival{from{transform:translateX(-60vw) skew(-20deg);opacity:0}}
+.cinematic button,#trials button,#timed button,#quit{background:var(--lime);border:0;color:#131624;font:bold clamp(12px,2vw,17px) monospace;padding:13px 16px;cursor:pointer;margin:4px}
+.cinematic #ignite,.cinematic #victory{margin-top:auto}
+#victory{font:bold clamp(12px,2vw,18px) monospace}
+#trials>div,#timed>div{padding:3vh 3vw;color:white;background:#101526f5}
+#trials h1,#timed h1{font-size:min(6vw,8vh);margin:2vh 0;color:white}
+#trials p,#timed p{font-size:min(4vw,4vh)}
+#title #timeMode{background:#272f46;color:white}
+#title button{padding:12px 15px;font-size:clamp(12px,2vw,18px)}
+@media(any-pointer:coarse){
+ #touch #steer{display:grid;--unit:clamp(43px,min(16vw,19vh),80px);grid-template-columns:repeat(3,var(--unit));grid-template-rows:repeat(3,var(--unit));gap:0;left:10px;background:radial-gradient(circle,#11182dd9 0%,#11182d70 65%,transparent 66%)}
+ #touch #steer button{width:100%;height:100%;min-height:0;pointer-events:none;font-size:23px}
+ #gas{grid-area:1/2} #brake{grid-area:3/2} #left{grid-area:2/1} #right{grid-area:2/3}
+ #touch #drift{position:absolute;bottom:24px;right:16px;width:clamp(90px,25vw,125px);height:clamp(90px,25vw,125px);border-radius:50%;border:3px solid var(--lime);color:var(--lime);padding:0;font-size:14px}
+}
+#title #audioToggle{position:fixed;right:12px;top:12px;background:#151933;color:white;padding:10px 14px;margin:0;font-size:13px}
 </style></head><body>
 <canvas id="road"></canvas>
 <div id="touch" hidden>
  <div id="tools"><button id="recover">Reset car</button><button id="pause">Pause</button></div>
- <div id="steer" class="pad"><button id="left" aria-label="Steer left">◀</button><button id="right" aria-label="Steer right">▶</button></div>
- <div id="pedals" class="pad"><button id="brake" aria-label="Brake or reverse">BRAKE</button><button id="gas">GAS</button><button id="drift">DRIFT</button></div>
+ <div id="steer" class="pad"><button id="gas" aria-label="Accelerate">▲</button><button id="left" aria-label="Left">◀</button><button id="right" aria-label="Right">▶</button><button id="brake" aria-label="Brake and reverse">▼</button></div>
+ <button id="drift">HAND<br>BRAKE</button>
 </div>
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
-<div id="title" class="screen show"><div>
+<section id="intro" class="screen show cinematic"><div>
+<b>///　NIGHT RUN　 /　 01</b>
+<h1>DRIFT <em>KING</em></h1>
+<button id="introAudio" style="position:absolute;right:8px;top:4px;font-size:12px;padding:8px">Enable sound</button>
+<button id="ignite">START ENGINE</button>
+</div></section>
+<section id="finale" class="screen cinematic"><div>
+<b>10 / 10　 ·　 CHAMPIONSHIP COMPLETE</b>
+<h1>DRIFT <em>KING</em></h1>
+<p id="victory"></p>
+<button id="podium">Race results</button>
+</div></section>
+<section id="trials" class="screen"><div>
+<b>TIME TRIAL　 /　 ONE LAP · STOCK</b>
+<h1 id="circuit"></h1>
+<p id="record"></p>
+<button id="prevTrack">◀ Track</button> <button id="nextTrack">Track ▶</button>
+<p><button id="trialCar"></button></p>
+<button id="runTrial">Race the clock</button> <button id="exitTrial">Back</button>
+</div></section>
+<section id="timed" class="screen"><div>
+<h1 id="trialResult"></h1><p id="times"></p>
+<button id="again">Retry</button> <button id="changeTrack">Choose track</button> <button id="leaveTrial">Main menu</button>
+</div></section>
+<div id="title" class="screen"><div>
 <p><b>/// 10 RACES</b>　CHAMPIONSHIP　 /　 3 LAPS</p>
 <h1>DRIFT<br><b>KING</b></h1>
 <p>BUILD YOUR CAR. WIN THE TITLE.</p>
-<button id="openGarage"><span class="desktop">SPACE　 /　 </span>GARAGE</button>
-<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>Hold GAS and steer.</p><p>Slide up to DRIFT.</p></div>
+<button id="openGarage"><span class="desktop">SPACE　 /　 </span>GARAGE</button> <button id="timeMode">TIME TRIAL</button>
+<button id="audioToggle">Sound on</button>
+<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>▲ Gas · ▼ Brake / Reverse</p><p>Steer diagonally · Hold handbrake to drift.</p></div>
 </div></div>
 <section id="garage" class="screen">
 <div class="bay"><div><b id="event"></b><h1 id="model"></h1><p id="spec"></p></div>
@@ -135,7 +179,7 @@ body:has(#garage.show) #hud{display:none}
 </section>
 <div id="paused" class="screen"><div>
   <h1>PAUSED</h1>
-  <button id="resume">Resume</button><p class="desktop">Esc to resume</p>
+  <button id="resume">Resume</button><button id="quit">Abandon race</button><p class="desktop">Esc to resume</p>
   <p class="leave desktop">Press <span class="key">Q</span> to go back to Game Vibes</p>
 </div></div>
 
@@ -243,7 +287,13 @@ addEventListener('blur', () => _held.clear());
 // Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
 let _audio = null, _muted = saved.get('muted', false);
 function _unlockSound() {
-  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+  try {
+   if(!_audio){
+    _audio=new AudioContext()
+    _audio.onstatechange=syncIntro
+   }
+   if(_audio.state!=='running')_audio.resume().catch(()=>{})
+  } catch {}
 }
 function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
   if (_muted || _audio?.state !== 'running') return;
@@ -274,54 +324,57 @@ function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
 }
 
 const $ = id => document.getElementById(id);
-let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let state = 'intro', score = 0, best = saved.get('best', null), shake = 0;
 let _helpFrom = 'title';
 
 const touchMode=globalThis.matchMedia?.('(any-pointer:coarse)')??{matches:false}
 const fingers=new Map()
 const controls={left:'ArrowLeft',right:'ArrowRight',gas:'ArrowUp',brake:'ArrowDown',drift:'Space'}
-function moveFinger(id,control){
- const key='touch-'+id
- _held.delete(key)
- _held.delete(key+'-power')
- if(control){
-  fingers.set(id,control)
-  _held.set(key,controls[control])
-  // Sliding from gas to drift keeps power on for two-thumb driving.
-  if(control==='drift')_held.set(key+'-power','ArrowUp')
+function moveFinger(id,names){
+ for(const name of fingers.get(id)||[])_held.delete('touch-'+id+'-'+name)
+ if(names.length){
+  fingers.set(id,names)
+  for(const name of names)_held.set('touch-'+id+'-'+name,controls[name])
  }else fingers.delete(id)
  for(const name of Object.keys(controls)){
-  $(name).setAttribute('aria-pressed',String([...fingers.values()].includes(name)))
+  $(name).setAttribute('aria-pressed',String([...fingers.values()].some(keys=>keys.includes(name))))
  }
 }
-function releaseTouches(){
- for(const id of fingers.keys())moveFinger(id,null)
+function directions(dx,dy){
+ const keys=[]
+ if(Math.abs(dx)>.28)keys.push(dx<0?'left':'right')
+ if(Math.abs(dy)>.28)keys.push(dy<0?'gas':'brake')
+ return keys
 }
-for(const name of Object.keys(controls)){
+function releaseTouches(){
+ for(const id of fingers.keys())moveFinger(id,[])
+}
+for(const name of ['steer','drift']){
  const button=$(name)
+ function read(e){
+  if(name==='drift')return moveFinger(e.pointerId,['drift'])
+  const r=button.getBoundingClientRect()
+  moveFinger(e.pointerId,directions(2*(e.clientX-r.left)/r.width-1,2*(e.clientY-r.top)/r.height-1))
+ }
  button.onpointerdown=e=>{
   if(state!=='playing')return
   e.preventDefault()
   button.setPointerCapture(e.pointerId)
-  moveFinger(e.pointerId,name)
+  read(e)
  }
  button.onpointermove=e=>{
-  if(!button.hasPointerCapture(e.pointerId)||state!=='playing')return
-  const target=document.elementFromPoint(e.clientX,e.clientY)
-  const next=target?.id
-  if(Object.hasOwn(controls,next)){
-   if(fingers.get(e.pointerId)!==next)moveFinger(e.pointerId,next)
-  }
-  else if(target?.className!=='pad')moveFinger(e.pointerId,null)
+  if(button.hasPointerCapture(e.pointerId)&&state==='playing')read(e)
  }
- button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>moveFinger(e.pointerId,null)
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>moveFinger(e.pointerId,[])
 }
 $('recover').onclick=()=>{if(state==='playing')_stepPressed.add('r')}
 $('pause').onclick=()=>{if(state==='playing')show('paused')}
 $('resume').onclick=()=>{if(state==='paused')show('playing')}
-addEventListener('pointerdown',_unlockSound)
+addEventListener('pointerdown',e=>{if(e.target!==$('introAudio')&&e.target!==$('ignite'))_unlockSound()})
 addEventListener('resize',releaseTouches)
 function suspend(){
+ stopTheme(.05)
+ roar?.stop()
  releaseTouches()
  if(state==='playing')show('paused')
 }
@@ -330,7 +383,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 const canvas=$('road'),ctx=canvas.getContext('2d'),map=document.createElement('canvas')
 const {sin,cos,hypot,PI,atan2}=Math, lime='#daff36', ink='#12152a'
 const route=[],bots=[],marks=[],smoke=[]
-let N,x,y,a,v,heading,progress,combo,grace,count,place,clock,notice,flash,engine,gain
+let N,x,y,a,v,heading,progress,combo,grace,count,place,clock,notice,flash
 function resized(){
  canvas.width=innerWidth;canvas.height=innerHeight
 }
@@ -346,11 +399,11 @@ function at(p,lane=0){
  const a=atan2(e.y-b.y,e.x-b.x)
  return {x:b.x+(e.x-b.x)*f-sin(a)*lane,y:b.y+(e.y-b.y)*f+cos(a)*lane,a}
 }
-function build(){
+function build(round=career.round){
  // Sample a closed Catmull-Rom curve every four world units.
  const nodes=[[500,1300],[500,640],[880,340],[1530,650],[2230,330],[2680,650],[2400,1140],[2760,1750],[2350,2120],[1690,1800],[1170,2150],[550,1940]]
  route.length=0
- track=career.round
+ track=round
  // Deepen the esses and add alternating chicanes as the field gets faster.
  const d=track-1
  nodes[3][1]+=d*34
@@ -495,12 +548,14 @@ function collisions(dt){
  }
 }
 function reset(){
+ gear=slide=0
  tune=tuning()
- damage=current().damage
+ damage=trial?0:current().damage
  hitTime=wallDelay=sparks.length=0
  progress=-80;recover();bots.length=0
- for(let i=0;i<3;i++)bots.push({p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
+ if(!trial)for(let i=0;i<3;i++)bots.push({p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
  x-=48;score=clock=flash=grace=0;marks.length=smoke.length=0;count=3;place=4
+ ticks=0;replay=[];if(trial)recordFrame()
 }
 function message(s){notice=s;flash=1}
 function update(dt){
@@ -510,6 +565,7 @@ function update(dt){
   return
  }
  clock+=dt;flash-=dt
+ if(trial)ticks++
  if(wasPressed('recover'))recover()
  let near=Infinity,next=progress
  for(let j=-5;j<=5;j++){
@@ -526,20 +582,22 @@ function update(dt){
  collisions(dt)
  if(damage===100)return
  const slip=Math.abs(a-heading)
+ slide=0
  if(off)combo=0
  else if(slip>.29&&v>135&&cos(heading-at(progress).a)>.2){
+  slide=Math.min(1,.25+(slip-.29)*1.35)
   combo+=slip*v*dt*tune.drift;grace=.36
   if(Math.floor(clock*30)!==Math.floor((clock-dt)*30)){
    marks.push({x,y,a});if(marks.length>600)marks.shift()
    smoke.push({x:x-22*cos(a),y:y-22*sin(a),life:1})
-   if(smoke.length%6===1)noise(.09,.032,2200)
   }
  }else if(combo&&(grace-=dt)<=0){
   score+=Math.round(combo);message('+'+Math.round(combo));combo=0;sound(670,.09,'sine',990)
  }
  for(const s of smoke)s.life-=dt*1.6
  while(smoke[0]?.life<=0)smoke.shift()
- if(progress>=3*N){
+ if(trial)recordFrame()
+ if(progress>=(trial?1:3)*N){
   score+=Math.round(combo);combo=0
   endRound(place===1,{title:place===1?(track===10?'DRIFT KING':'RACE WON'):'FINISH',detail:'P'+place+' / 4　 ·　 '+clock.toFixed(2)+' s　 ·　 '+formatScore(score)+' drift points'})
  }
@@ -564,10 +622,11 @@ const current=()=>career.cars[selected]
 const money=n=>'$'+n.toLocaleString('en-US')
 function saveCareer(){saved.set('championship',career)}
 function tuning(){
- const [power,handling,aero]=current().levels,base=fleet[selected]
+ const [power,handling,aero]=trial?[0,0,0]:current().levels,base=fleet[selected]
  return {speed:base.speed+25*power,power:305+40*power,turn:base.turn+.15*handling,
   grip:base.grip+.18*handling,steer:3.05+.15*handling,drift:1+.25*aero}
 }
+let trial=false,course=1,ghost=null,replay=[],ticks=0,champCar=0
 let track=0,tune
 function reward(round,rank,points,wreck){
  return wreck?400:800+50*(round-1)+[350,200,100,0][rank-1]+Math.min(200,Math.floor(points/50))
@@ -639,7 +698,7 @@ $('back').onclick=()=>show(garageFrom)
 $('mainMenu').onclick=()=>show('title')
 $('nextRace').onclick=$('race').onclick=()=>{_unlockSound();startRound()}
 choose(selected)
-function car(c,angle,id,paint,shade,vertical=tilt,kit=0){
+function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null){
  const ca=cos(angle),sa=sin(angle),up=Math.sqrt(1-vertical*vertical)
  function point([u,v,z]){
   return [u*ca-v*sa,(u*sa+v*ca)*vertical-z*up]
@@ -725,8 +784,12 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0){
   disc(x,y,5,4,rim)
   disc(x,y,5,3.35,dark)
   for(let i=0;i<6;i++){
-   const t=i*PI/3
+   const t=i*PI/3+(spin?(x<0?spin.rear:spin.front):0)
    face(rim,[x,y,5],[x+3.6*cos(t),y,5+3.6*sin(t)],[x+3.6*cos(t+.35),y,5+3.6*sin(t+.35)])
+  }
+  if(spin){
+   const phase=x<0?spin.rear:spin.front
+   disc(x+3*cos(phase),y,5+3*sin(phase),.62,lime)
   }
   disc(x,y,5,1,rim)
  }
@@ -780,6 +843,329 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0){
   end(-27+2*front,-13,13,15,16,shade)
  }
 }
+const stamp=t=>(t/120).toFixed(3)+' s'
+const recordKey=()=> 'trial-v1-'+course
+function setupTrial(delta=0){
+ course=(course+delta+9)%10+1
+ const pb=saved.get(recordKey(),null)
+ ghost=pb&&Number.isInteger(pb.ticks)&&pb.ticks>0&&fleet[pb.id]&&Array.isArray(pb.samples)&&pb.samples.length===3*(Math.floor(pb.ticks/6)+1)&&pb.samples.every(Number.isFinite)?pb:null
+ $('circuit').textContent=circuits[course-1]
+ $('record').textContent=ghost?'Best '+stamp(ghost.ticks)+' · '+fleet[ghost.id].name:'Finish a lap to set your ghost'
+ $('trialCar').textContent=fleet[selected].name+' · Change car'
+ show('trials')
+}
+function enterTrials(){
+ champCar=selected
+ trial=true
+ setupTrial()
+}
+function recordFrame(){
+ if(ticks%6===0)replay.push(Math.round(x*10),Math.round(y*10),Math.round(a*1000))
+}
+function ghostAt(t){
+ if(!ghost||t>ghost.ticks)return null
+ const i=Math.floor(t/6)*3,f=t%6/6,s=ghost.samples
+ const lerp=k=>s[i+k]+((s[i+k+3]??s[i+k])-s[i+k])*f
+ return {x:lerp(0)/10,y:lerp(1)/10,a:lerp(2)/1000,id:ghost.id,paint:'#81faff',ghost:true}
+}
+function finishTrial(){
+ const previous=ghost?.ticks,fast=damage<100&&(!previous||ticks<previous)
+ let stored=false
+ if(fast){
+  const candidate={ticks,id:selected,samples:replay}
+  saved.set(recordKey(),candidate)
+  stored=saved.get(recordKey(),null)?.ticks===ticks
+  if(stored)ghost=candidate
+ }
+ $('trialResult').textContent=damage===100?'BREAKDOWN':fast?'PERSONAL BEST':'LAP COMPLETE'
+ $('times').textContent=stamp(ticks)+(previous?' · Previous '+stamp(previous):'')+(fast?(stored?' · Ghost saved':' · Storage unavailable'):'')
+ show('timed')
+}
+$('timeMode').onclick=enterTrials
+$('prevTrack').onclick=()=>setupTrial(-1)
+$('nextTrack').onclick=()=>setupTrial(1)
+$('trialCar').onclick=()=>{selected=(selected+1)%3;setupTrial()}
+$('runTrial').onclick=$('again').onclick=()=>startRound()
+$('changeTrack').onclick=()=>setupTrial()
+$('exitTrial').onclick=$('leaveTrial').onclick=$('quit').onclick=()=>show('title')
+$('podium').onclick=()=>show('won')
+// Night Run – 165 BPM, eleven bars with the delay tail wrapped onto beat one.
+function renderIntro(rate){
+ const {sin,exp,PI,min,tanh}=Math,beat=60/165,tau=2*PI
+ const samples=new Float32Array(17*rate)
+ // A band-limited saw for the layered brass and tightly gated bass.
+ const wave=new Float32Array(4096)
+ for(let i=0;i<wave.length;i++){
+  for(let k=1;k<=11;k++)wave[i]+=sin(tau*i*k/4096)*(1-k/12)/k
+ }
+ const saw=p=>wave[Math.floor(p*4096)&4095]
+ let seed=417
+ function add(at,length,voice){
+  const start=Math.round(at*beat*rate),end=min(samples.length,start+Math.round(length*rate))
+  for(let i=start;i<end;i++)samples[i]+=voice((i-start)/rate)
+ }
+ function note(at,n,beats,volume,kind){
+  const hz=440*2**((n-69)/12),duration=beats*beat
+  add(at,duration,t=>{
+   const env=volume*min(1,t/.005,(duration-t)/.032)
+   const p=t*hz
+   if(kind==='bass')return env*(sin(tau*p)+.52*tanh(1.8*saw(p))+.28*saw(2*p))*exp(-3*t)
+   if(kind==='stab')return env*(saw(p)+saw(p*.995))*exp(-5*t)
+   const q=p-.35*(1-exp(-95*t))+.022*sin(t*36)
+   return env*(saw(q)+.62*saw(q*.993)+.55*saw(q*1.006)+.28*sin(tau*q/2))*(.72+.28*exp(-18*t))
+  })
+ }
+ function hiss(at,volume,length){
+  let last=0
+  add(at,length,t=>{
+   seed=(Math.imul(1664525,seed)+1013904223)>>>0
+   const value=seed/2147483648-1,high=value-last*.8
+   last=value
+   return volume*high*exp(-5*t/length)
+  })
+ }
+ function kick(at){
+  add(at,.31,t=>.63*tanh(1.65*sin(tau*(51*t+2.48*(1-exp(-65*t)))))*exp(-10*t))
+  hiss(at,.12,.028)
+ }
+ function snare(at,v){
+  hiss(at,.24*v,.22);hiss(at+.045,.13*v,.15)
+  add(at,.16,t=>.24*v*sin(tau*(181*t+.55*(1-exp(-36*t))))*exp(-22*t))
+ }
+ const chords=[[38,53,57,62],[34,53,58,62],[33,52,57,61],
+  [38,53,57,62],[36,52,55,60],[34,53,58,62],[33,52,57,61],
+  [38,53,57,62],[41,53,57,60],[31,55,58,62],[33,52,57,61]]
+ for(const [bar,[root,...chord]] of chords.entries()){
+  const start=bar*4
+  for(let j=0;j<4;j++){
+   const at=start+j
+   if(at===43)break
+   kick(at)
+   if(j%2)snare(at,1)
+   hiss(at+.5,.105,.18)
+   hiss(at+.75,.043,.065)
+   note(at+.25,root,.21,.145,'bass')
+   note(at+.5,root,.44,.268,'bass')
+   if(j%2===0)note(at+.75,root+12,.21,.098,'bass')
+   for(const n of chord)note(at+.5,n,.42,.043,'stab')
+  }
+  if([0,3,7].includes(bar))hiss(start,.145,.94)
+ }
+ for(let i=0;i<8;i++)snare(10+i*.25,.28+i*.078)
+ for(let i=0;i<4;i++)snare(43+i*.25,.55+i*.14)
+ // Pickup, two answering phrases, then a sustained final hit.
+ const lines=[
+  [0,74,69,72,74],[4,77,74,72,70],[8,69,73,76,81],
+  [12,77,76,74,81,77,74],[16,76,72,67,72,74,76],
+  [20,77,74,70,77,76,74],[24,73,76,81,79,76,73],
+  [28,77,76,74,81,77,74],[32,79,77,76,72,76,77],
+  [36,82,81,79,74,77,79],[40,81,76,73,76,79,81]]
+ for(const [start,...line] of lines){
+  const rhythm=start<12?[0,1.5,2.5,3.25]:[0,.75,1.25,2,3,3.5]
+  line.forEach((n,i)=>{
+   const at=start+rhythm[i],length=(rhythm[i+1]??4)-rhythm[i]-.06
+   note(at,n,length,.139,'lead')
+   note(at+.75,n,length,.033,'lead')
+  })
+ }
+ const loop=Math.round(44*beat*rate)
+ for(let i=0;i<loop;i++){
+  const mix=samples[i]+(samples[i+loop]||0)
+  samples[i]=tanh(mix*1.4)*min(1,i/24,(loop-1-i)/24)
+ }
+ return samples.slice(0,loop)
+}
+let themeBuffer=null,theme=null,themeWanted=false
+// Prepare PCM while the intro animates. AudioContext starts only on a user gesture.
+function prepareTheme(){
+ if(typeof AudioContext==='undefined')return
+ const render=()=>accept(renderIntro(24000))
+ function accept(data){
+  themeBuffer=data
+  if(themeWanted)playTheme()
+ }
+ try{
+  const code=renderIntro.toString()+';const pcm=renderIntro(24000);postMessage(pcm,[pcm.buffer])'
+  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+  const worker=new Worker(url)
+  function close(){worker.terminate();URL.revokeObjectURL(url)}
+  worker.onmessage=e=>{close();accept(e.data)}
+  worker.onerror=()=>{close();render()}
+ }catch{render()}
+}
+prepareTheme()
+function stopTheme(fade=.22){
+ themeWanted=false
+ if(!theme)return
+ const {source,level}=theme,now=_audio.currentTime
+ level.gain.setTargetAtTime(0,now,fade/5)
+ source.stop(now+fade)
+ theme=null
+}
+function playTheme(){
+ if(!_audio||_muted||theme||state!=='intro')return
+ themeWanted=true
+ if(!themeBuffer)return
+ if(themeBuffer instanceof Float32Array){
+  const data=themeBuffer
+  themeBuffer=_audio.createBuffer(1,data.length,24000)
+  themeBuffer.getChannelData(0).set(data)
+ }
+ const source=_audio.createBufferSource(),level=_audio.createGain()
+ source.buffer=themeBuffer
+ source.loop=true
+ level.gain.value=.55
+ source.connect(level).connect(_audio.destination)
+ source.onended=()=>{
+  if(theme?.source===source){theme=null;themeWanted=false}
+  source.disconnect();level.disconnect()
+ }
+ theme={source,level}
+ source.start()
+}
+function toggleSound(){
+ _muted=!_muted
+ saved.set('muted',_muted)
+ $('audioToggle').textContent=_muted?'Sound off':'Sound on'
+ if(_muted){quietRoad();stopTheme(.04);roar?.stop()}
+ syncIntro()
+}
+$('audioToggle').textContent=_muted?'Sound off':'Sound on'
+$('audioToggle').onclick=()=>{_unlockSound();toggleSound()}
+// Starter chatter, uneven first firings, then a throttle blip settling to idle.
+function renderIgnition(rate){
+ const data=new Float32Array(Math.round(rate*2.15))
+ let phase=0,seed=73,rumble=0
+ for(let i=0;i<data.length;i++){
+  const t=i/rate,u=Math.max(0,t-.135)
+  const rev=(1-Math.exp(-4.8*u))*Math.exp(-3.7*Math.max(0,u-.67))
+  const rpm=920+5560*rev+95*Math.sin(41*t)*Math.exp(-3*u)
+  phase+=Math.PI*2*rpm/30/rate
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0
+  const air=seed/2147483648-1
+  rumble+=.16*(air-rumble)
+  const starter=(.38*air+.25*Math.sin(860*t))*(.6+.4*Math.cos(116*t))*Math.exp(-13*t)
+  const fire=Math.sin(phase)+.66*Math.sin(phase*2+.4)+.31*Math.sin(phase*3)+.22*Math.sin(phase*.5)
+  const exhaust=Math.tanh(fire*(1+rev)+rumble*(.46+rev))+.28*rumble+.11*air*rev
+  const level=(1-Math.exp(-95*u))*(.29+.34*rev+.23*Math.exp(-8*u))
+  data[i]=(starter+level*exhaust)*Math.min(1,i/32,(data.length-i)/(.48*rate))
+ }
+ return data
+}
+const ignitionPCM=renderIgnition(24000)
+let roar=null
+function startRoar(){
+ if(!_audio||_muted)return
+ const source=_audio.createBufferSource()
+ source.buffer=_audio.createBuffer(1,ignitionPCM.length,24000)
+ source.buffer.getChannelData(0).set(ignitionPCM)
+ source.connect(_audio.destination)
+ source.onended=()=>{source.disconnect();if(roar===source)roar=null}
+ roar=source
+ source.start()
+}
+function syncIntro(){
+ const ready=_audio?.state==='running'
+ $('introAudio').textContent=_muted||!ready?'Enable sound':'Mute'
+ if(state==='intro'&&ready&&!_muted&&!document.hidden)playTheme()
+}
+$('introAudio').onclick=()=>{
+ const enabled=_audio?.state==='running'&&!_muted
+ _unlockSound()
+ if(enabled||_muted)toggleSound()
+ syncIntro()
+}
+addEventListener('focus',syncIntro)
+addEventListener('visibilitychange',syncIntro)
+function ignite(){
+ if(state!=='intro')return
+ _unlockSound()
+ stopTheme(.8)
+ startRoar()
+ show('title')
+}
+$('ignite').onclick=ignite
+// The camera tracks the car along the road. Sample earlier axle positions
+// in that same frame so smoke and rubber stay behind as the tail swings.
+function driftPose(t){
+ const phase=1.55*t
+ return {x:7*sin(phase),y:9+2.5*cos(phase),angle:.64+.34*sin(phase+.85),
+  rear:-23*t-2*sin(phase),front:-8*t}
+}
+function tirePoint(t,age,side){
+ const p=driftPose(t-age),offset=side*(selected===2?16.2:15.2)
+ return [p.x-18*cos(p.angle)-offset*sin(p.angle)-46*age,
+         p.y+(-18*sin(p.angle)+offset*cos(p.angle))*.36+1]
+}
+const haze=document.createElement('canvas')
+haze.width=haze.height=96
+const mist=haze.getContext('2d')
+const cloud=mist.createRadialGradient(48,48,0,48,48,48)
+cloud.addColorStop(0,'#f2f6ff')
+cloud.addColorStop(.45,'#bacbee99')
+cloud.addColorStop(1,'#879aca00')
+mist.fillStyle=cloud
+mist.fillRect(0,0,96,96)
+function tireSmoke(c,t,side,foreground){
+ c.save()
+ c.globalCompositeOperation='screen'
+ for(let i=0;i<60;i++){
+  const age=t-Math.floor(t*30)/30+i/30
+  if(foreground&&age>.48)break
+  const seed=Math.floor(t*30)-i+side*17
+  const [x,y]=tirePoint(t,age,side)
+  const r=(3+age*15)*(1+.26*sin(seed*3.8))
+  const lift=age*(9+5*cos(seed*2.7))
+  c.globalAlpha=foreground?.24*(1-age/.48):.52*(1-age/2)**2
+  c.drawImage(haze,x+age*7*sin(seed)-r,y-lift-r,r*2,r*2)
+ }
+ c.restore()
+}
+function driftIntro(c,t){
+ for(const side of [-1,1]){
+  c.beginPath()
+  for(let i=0;i<=60;i++)c.lineTo(...tirePoint(t,i/30,side))
+  c.lineWidth=1.6;c.strokeStyle='#060917cc';c.stroke()
+  tireSmoke(c,t,side,false)
+ }
+ const p=driftPose(t)
+ c.save();c.translate(p.x,p.y)
+ c.save();c.scale(1,.36);c.rotate(p.angle)
+ rect(c,'#050616cf',-32,-17,66,35,7);c.restore()
+ car(c,p.angle,selected,fleet[selected].paint,fleet[selected].shade,.36,3,p)
+ c.restore()
+ tireSmoke(c,t,1,true)
+}
+function cinematic(c,w,h){
+ const victory=state==='finale',t=performance.now()/1000
+ const hue=victory?'#ffbd43':'#ff3366'
+ rect(c,'#090c1b',0,0,w,h)
+ const size=Math.min(w/96,h/89)
+ c.save();c.translate(w/2,h*.55)
+ dot(c,hue,0,-size*6,18*size)
+ for(let i=0;i<9;i++)rect(c,'#101128',-19*size,(i*2.4-11)*size,38*size,(.18+i*.085)*size)
+ for(let i=-24;i<=24;i++){
+  const b=(4+3*sin(i*53))*size
+  rect(c,'#191d39',i*size*4,-b,4*size,b)
+  rect(c,hue,i*size*4,-b,2*size,1)
+ }
+ rect(c,'#111526',-w/2,0,w,h/2)
+ for(let i=0;i<38;i++){
+  const u=(i*.273+t*.85)%1
+  rect(c,i%3?hue:'#97dcff',w*(i%2?1:-1)*u*.65,h*(i%11)/50,30+u*100,1.4)
+ }
+ c.scale(size,size)
+ if(!victory){
+  driftIntro(c,t)
+  c.restore()
+  return
+ }
+ c.translate(0,8)
+ c.save();c.scale(1,.32);dot(c,'#070914',0,0,34);c.restore()
+ car(c,.55+.12*sin(t),selected,fleet[selected].paint,fleet[selected].shade,.36,current().levels[2])
+ c.restore()
+ for(let i=0;i<95;i++)rect(c,[hue,lime,'#ff497a'][i%3],w*((i*.618+t*.04)%1),h*((t*.29+i*.721)%1),5,10)
+}
 function showroom(c,w,h,title){
  const portrait=w<=h
  const cx=title?w*.76:portrait?w*.5:w*.293,cy=title?h*.55:portrait?h*.25:h*.52
@@ -798,19 +1184,87 @@ function showroom(c,w,h,title){
  car(c,.69+.13*sin(performance.now()/1600),selected,model.paint,model.shade,.38,(!title&&preview!==null)?preview:current().levels[2])
  c.restore()
 }
+// Continuous player audio. Synthesize the loops once, then vary their
+// playback rates and levels without allocating new nodes during a slide.
+function roadLoop(id,rate){
+ const tire=id===3,pcm=new Float32Array(rate*2),tau=Math.PI*2
+ let seed=71,low=0,mid=0,phase=0
+ for(let i=0;i<pcm.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  const white=seed/2147483648-1,t=i/rate
+  low+=.055*(white-low)
+  mid+=.42*(white-mid)
+  const edge=Math.min(1,i/160,(pcm.length-i-1)/160)
+  if(tire){
+   const flutter=Math.sin(tau*6*t)+.55*Math.sin(tau*13.5*t)
+   phase+=tau*(985+34*flutter+105*low)/rate
+   const squeal=Math.sin(phase)+.39*Math.sin(phase*1.036)+.24*Math.sin(phase*2)
+   pcm[i]=edge*(.36*squeal*(.83+.1*flutter)+.62*(mid-low))
+  }else{
+   const p=tau*(id===1?99:100)*t+.027*Math.sin(tau*7*t)
+   const pulse=Math.sin(p)+.47*Math.sin(2*p+.4)+.24*Math.sin(3*p)
+   const color=id===0?.38*Math.sin(4*p)+.21*Math.sin(6*p):
+    id===1?.6*Math.sin(p/3)+.32*Math.sin(2*p/3):
+    .48*Math.sin(5*p)+.26*Math.sin(7*p)
+   pcm[i]=.78*Math.tanh(pulse+color+edge*(.7*low+.19*mid))
+  }
+ }
+ return pcm
+}
+const roadBuffers=[]
+let motor=null,tires=null,gear=0,slide=0
+function roadVoice(id){
+ if(!roadBuffers[id]){
+  const pcm=roadLoop(id,24000)
+  const buffer=_audio.createBuffer(1,pcm.length,24000)
+  buffer.getChannelData(0).set(pcm)
+  roadBuffers[id]=buffer
+ }
+ const source=_audio.createBufferSource(),level=_audio.createGain()
+ source.buffer=roadBuffers[id];source.loop=true
+ level.gain.value=0
+ source.connect(level).connect(_audio.destination)
+ source.onended=()=>{source.disconnect();level.disconnect()}
+ source.start()
+ return {source,level}
+}
+function quietRoad(){
+ for(const voice of [motor,tires]){
+  if(!voice)continue
+  voice.level.gain.setTargetAtTime(0,_audio.currentTime,.009)
+  voice.source.stop(_audio.currentTime+.05)
+ }
+ motor=tires=null
+}
+const shifts=[.24,.42,.61,.81,1]
+function driveMix(speed,limit,throttle,slip,id){
+ const fraction=Math.abs(speed)/limit
+ while(gear<4&&fraction>shifts[gear])gear++
+ while(gear>0&&fraction<shifts[gear-1]-.055)gear--
+ const rev=Math.min(1,fraction/shifts[gear]+.11*slip)
+ const hz=36+[190,257,232][id]*rev+(throttle?13:0)+1.6*Math.sin(clock*25)
+ return {pitch:hz/100,volume:.083+.055*rev+(throttle?.108:0),
+  squeal:.8+.27*fraction+.24*slip,intensity:slip*(.18+.16*fraction)}
+}
+function roadAudio(){
+ if(state!=='playing'||_muted||_audio?.state!=='running')return
+ motor??=roadVoice(selected)
+ tires??=roadVoice(3)
+ const throttle=isHeld('down')?v<=0:isHeld('up')
+ const mix=driveMix(v,tune.speed,throttle,slide,selected),now=_audio.currentTime
+ motor.source.playbackRate.setTargetAtTime(mix.pitch,now,.055)
+ motor.level.gain.setTargetAtTime(mix.volume,now,.042)
+ tires.source.playbackRate.setTargetAtTime(mix.squeal,now,.04)
+ tires.level.gain.setTargetAtTime(mix.intensity,now,slide?.023:.068)
+}
 function draw(){
  const c=ctx,w=canvas.width,h=canvas.height,title=state==='title'
- if(_audio&&!engine){
-  engine=_audio.createOscillator();gain=_audio.createGain();engine.type='sawtooth'
-  engine.connect(gain).connect(_audio.destination);gain.gain.value=0;engine.start()
- }
- if(engine){
-  engine.frequency.value=45+Math.abs(v)*.26
-  gain.gain.setTargetAtTime(!_muted&&state==='playing'?.035:0,_audio.currentTime,.04)
- }
- $('rank').textContent='P'+place+' / 4'
+ roadAudio()
+ if(state==='intro'||state==='finale'){cinematic(c,w,h);return}
+ $('rank').textContent=trial?stamp(ticks):'P'+place+' / 4'
  $('lap').textContent='R'+track+'  LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
- if(title||state==='garage'){showroom(c,w,h,title);return}
+ if(trial)$('lap').textContent=ghost?'PB '+stamp(ghost.ticks):'TIME TRIAL'
+ if(title||state==='garage'||state==='trials'){showroom(c,w,h,title);return}
  const zoom=Math.max(.52,Math.min(w/760,h/540))
  c.save();rect(c,'#194e48',0,0,w,h)
  c.translate(w/2,h*.54);c.scale(zoom,zoom)
@@ -829,13 +1283,16 @@ function draw(){
   return {sx:(dx-dy)*Math.SQRT1_2,sy:(dx+dy)*Math.SQRT1_2*tilt}
  }
  const racers=bots.map((b,i)=>({...at(b.p,b.lane),id:i,paint:b.color}))
+ const rival=trial?ghostAt(ticks):null
+ if(rival)racers.push(rival)
  racers.push({x,y,a,id:selected,...fleet[selected],player:true})
  for(const p of racers)Object.assign(p,project(p))
  for(const p of racers.sort((a,b)=>a.sy-b.sy)){
   if(Math.abs(p.sx)>w/(2*zoom)+50||Math.abs(p.sy)>h/(2*zoom)+60)continue
   c.save();c.translate(p.sx,p.sy)
+  if(p.ghost)c.globalAlpha=.52
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player?current().levels[2]:0)
+  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:0)
   if(p.player){
    c.fillStyle=lime;c.beginPath();c.moveTo(-8,-45);c.lineTo(8,-45);c.lineTo(0,-36);c.fill()
   }
@@ -877,11 +1334,12 @@ function draw(){
  rect(c,color,23,h-78,134*damage/100,9)
  }
  const scale=Math.min(w*.24,h*.26,mobile?110:Infinity)/3200
- c.save();c.translate(mobile?(w-3200*scale)/2:w-3200*scale-12,h-2500*scale-(mobile&&w<440?105:12))
+ c.save();c.translate(mobile?(w<500?w-3200*scale-8:(w-3200*scale)/2+26):w-3200*scale-12,h-2500*scale-(mobile&&w<500?Math.min(w*.25,125)+36:12))
  rect(c,'#101327cc',0,0,3200*scale,2500*scale,10)
  c.scale(scale,scale);c.beginPath();for(let i=0;i<N;i+=6)c.lineTo(route[i].x,route[i].y)
  c.closePath();c.strokeStyle='#a2a6b6';c.lineWidth=4/scale;c.stroke()
  for(const b of bots){const p=at(b.p);dot(c,b.color,p.x,p.y,3/scale)}
+ if(rival)dot(c,'#81faff',rival.x,rival.y,5/scale)
  dot(c,lime,x,y,5/scale);c.restore()
  c.fillStyle='white';c.font='bold 17px monospace'
  if(!mobile){rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)}
@@ -895,22 +1353,29 @@ function draw(){
 $('best').textContent = best === null ? '—' : formatScore(best);
 
 function show(next) {
+  if(next!=='playing')quietRoad()
   releaseTouches()
   $('touch').hidden=next!=='playing'
+  if(next==='title'&&trial){selected=champCar;trial=false}
+  if(next==='playing'){stopTheme();roar?.stop()}
+  if(state==='intro'&&next!=='intro'&&themeWanted)stopTheme()
+  if(next==='finale')noise(1.4,.09,1700)
   state = next;
+  if(next==='intro')syncIntro()
   if(next==='garage')garage()
   if(next==='won'||next==='over'){
     $('balance').textContent=money(career.cash)+' available  ·  '+fleet[selected].name+'  ·  '+current().damage+'% damage'
     $('nextRace').disabled=current().damage===100
     $('nextRace').textContent=current().damage===100?'Repair required':track<career.round?'Next race':career.champion?'Rematch':'Retry race'
   }
-  for (const id of ['title', 'garage', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  for (const id of ['intro','finale','trials','timed','title', 'garage', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
 }
 
 function startRound() {
-  if(current().damage===100)return
-  if(track!==career.round)build()
-  saved.set('vehicle',selected)
+  if(!trial&&current().damage===100)return
+  const round=trial?course:career.round
+  if(track!==round)build(round)
+  if(!trial)saved.set('vehicle',selected)
   reset();
   _stepPressed.clear();               // the key that started the round is not its first move
 
@@ -920,6 +1385,7 @@ function startRound() {
 
 function endRound(won, { title, detail } = {}) {
   if (state !== 'playing') return;
+  if(trial){finishTrial();return}
   const cash=reward(track,place,score,damage===100)
   current().damage=damage
   career.cash+=cash
@@ -934,7 +1400,10 @@ function endRound(won, { title, detail } = {}) {
   $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
   $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
   $('over-best').textContent = isBest ? 'New best!' : '';
-  show(won ? 'won' : 'over');
+  if(won&&track===10){
+   $('victory').textContent=fleet[selected].name+' · '+clock.toFixed(2)+' s · '+formatScore(score)+' drift points'
+   show('finale')
+  }else show(won?'won':'over')
 }
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
@@ -947,12 +1416,21 @@ function frame() {
   const dt = Math.min((performance.now()-lastTime)/1000, 0.1);       // a hidden window must not leap ahead
   lastTime=performance.now();
 
-  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if(wasPressed('mute'))toggleSound()
   if (state === 'help') {
     if (_pressed.size) show(_helpFrom);
   } else if (wasPressed('help') && state !== 'playing') {
     _helpFrom = state;
     show('help');
+  } else if(state==='intro'){
+    if(wasPressed('action'))ignite()
+  } else if(state==='finale'){
+    if(wasPressed('action'))show('won')
+  } else if(state==='trials'||state==='timed'){
+    if(wasPressed('pause'))show('title')
+    else if(wasPressed('left'))setupTrial(-1)
+    else if(wasPressed('right'))setupTrial(1)
+    else if(wasPressed('action'))startRound()
   } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
     history.back();                                      // back to Game Vibes, which opened the game
   } else if (state === 'title' || state === 'over' || state === 'won') {
@@ -990,5 +1468,7 @@ function frame() {
   $('score').textContent = formatScore(score);
  requestAnimationFrame(frame)
 }
-build();resized();reset();frame()
+build();resized();reset()
+if(!_muted){_unlockSound();syncIntro()}
+frame()
 </script></body></html>
