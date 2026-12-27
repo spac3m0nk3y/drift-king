@@ -68,20 +68,62 @@ body:has(#garage.show) #hud{display:none}
 #garage #back{background:transparent;padding:.5vh 1vw}
 #garage #receipt{color:var(--lime)}
 #over>div{max-width:85vw;padding:3vh 3vw}
+#touch,.mobile{display:none}
+@media (any-pointer:coarse){
+ body{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ button{touch-action:manipulation}
+ .desktop{display:none}
+ .mobile{display:block}
+ #touch:not([hidden]){display:block;position:fixed;inset:0;touch-action:none}
+ #touch button,#paused button{touch-action:none;border:1px solid #ffffff65;border-radius:13px;background:#101327df;color:white;font:bold 13px monospace;min-height:44px;padding:0 12px}
+ #touch .pad{position:absolute;bottom:12px;display:flex;gap:6px;--key:clamp(48px,min(15vw,17vh),84px)}
+ #touch .pad button{width:var(--key);height:var(--key);padding:0}
+ #steer{left:10px}
+ #touch #steer button{font-size:28px}
+ #pedals{right:10px}
+ #touch #drift{position:absolute;right:0;bottom:calc(100% + 6px);width:100%;height:max(44px,var(--key)*.72);color:var(--lime)}
+ #touch #gas,#paused button{background:var(--lime);color:#101327}
+ #touch button[aria-pressed=true],#touch button:active{background:white!important;color:#12152a!important;transform:scale(.94)}
+ #tools{position:absolute;top:42px;right:8px;display:flex;gap:5px}
+ #hud{inset:4px 6px auto;font-size:clamp(10px,3vw,14px);padding:7px}
+ #title h1{font-size:min(19vw,20vh)}
+ #title button{padding:12px 22px}
+ #title p{font-size:clamp(10px,2.7vw,13px)}
+ #garage.show,#over.show{overflow-y:auto;pointer-events:auto;align-content:safe center}
+ #garage .shop button,#garage .bay button,#garage #back{min-height:40px;white-space:normal;font-size:clamp(11px,2.9vw,14px)}
+ #garage .shop p,#garage .bay p{font-size:clamp(10px,2.6vw,13px)}
+ #garage .bay{min-height:260px}
+ #garage .shop{padding:8px}
+ #garage #receipt,#garage #goal{line-height:1.1}
+ #garage #wallet,#garage #repair,#garage #race{margin:3px 0}
+ #over p{font-size:14px}
+ #paused button{margin:6px}
+ @media(orientation:landscape){
+  #garage{padding:0 1vw}
+  #garage .bay button,#garage .shop button{font-size:clamp(10px,1.65vw,14px);padding:4px}
+  #garage .shop p,#garage .bay p{font-size:clamp(10px,1.4vw,13px);margin:3px 0}
+  #garage .bay{height:96vh}
+ }
+}
 </style></head><body>
 <canvas id="road"></canvas>
+<div id="touch" hidden>
+ <div id="tools"><button id="recover">Reset car</button><button id="pause">Pause</button></div>
+ <div id="steer" class="pad"><button id="left" aria-label="Steer left">◀</button><button id="right" aria-label="Steer right">▶</button></div>
+ <div id="pedals" class="pad"><button id="brake" aria-label="Brake or reverse">BRAKE</button><button id="gas">GAS</button><button id="drift">DRIFT</button></div>
+</div>
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
 <div id="title" class="screen show"><div>
 <p><b>/// 10 RACES</b>　CHAMPIONSHIP　 /　 3 LAPS</p>
 <h1>DRIFT<br><b>KING</b></h1>
 <p>BUILD YOUR CAR. WIN THE TITLE.</p>
-<button id="openGarage">SPACE　 /　 GARAGE</button>
-<p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p>
+<button id="openGarage"><span class="desktop">SPACE　 /　 </span>GARAGE</button>
+<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>Hold GAS and steer.</p><p>Slide up to DRIFT.</p></div>
 </div></div>
 <section id="garage" class="screen">
 <div class="bay"><div><b id="event"></b><h1 id="model"></h1><p id="spec"></p></div>
 <div><button id="pick0">Toyota AE86</button> <button id="pick1">Nissan 240Z</button> <button id="pick2">Mazda RX-7</button>
-<p>← → Select car</p><button id="preview"></button> <button id="back">Esc / Back</button></div></div>
+<p>Select car</p><button id="preview"></button> <button id="back"><span class="desktop">Esc / </span>Back</button></div></div>
 <div class="shop">
 <b id="wallet"></b><p id="receipt" role="status"></p>
 <button id="repair"></button>
@@ -93,8 +135,8 @@ body:has(#garage.show) #hud{display:none}
 </section>
 <div id="paused" class="screen"><div>
   <h1>PAUSED</h1>
-  <p>Press <span class="key">Esc</span> to resume</p>
-  <p class="leave">Press <span class="key">Q</span> to go back to Game Vibes</p>
+  <button id="resume">Resume</button><p class="desktop">Esc to resume</p>
+  <p class="leave desktop">Press <span class="key">Q</span> to go back to Game Vibes</p>
 </div></div>
 
 <div id="over" class="screen"><div>
@@ -103,7 +145,7 @@ body:has(#garage.show) #hud{display:none}
   <p id="over-best" class="key"></p>
   <p id="balance"></p>
   <div class="menu">
-    <button id="pit">Space / Garage · Repairs &amp; upgrades</button>
+    <button id="pit"><span class="desktop">Space / </span>Garage · Repairs &amp; upgrades</button>
     <button id="nextRace"></button>
     <button id="mainMenu">Main menu</button>
   </div>
@@ -235,9 +277,56 @@ const $ = id => document.getElementById(id);
 let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
 let _helpFrom = 'title';
 
-const _clicks=new Set(),_stepClicks=new Set(),wasClicked=i=>_clicks.has(i)
-addEventListener('pointerdown',e=>{_unlockSound();if(!e.target.closest('button'))_clicks.add(0)})
-addEventListener('blur',()=>{if(state==='playing') show('paused')})
+const touchMode=globalThis.matchMedia?.('(any-pointer:coarse)')??{matches:false}
+const fingers=new Map()
+const controls={left:'ArrowLeft',right:'ArrowRight',gas:'ArrowUp',brake:'ArrowDown',drift:'Space'}
+function moveFinger(id,control){
+ const key='touch-'+id
+ _held.delete(key)
+ _held.delete(key+'-power')
+ if(control){
+  fingers.set(id,control)
+  _held.set(key,controls[control])
+  // Sliding from gas to drift keeps power on for two-thumb driving.
+  if(control==='drift')_held.set(key+'-power','ArrowUp')
+ }else fingers.delete(id)
+ for(const name of Object.keys(controls)){
+  $(name).setAttribute('aria-pressed',String([...fingers.values()].includes(name)))
+ }
+}
+function releaseTouches(){
+ for(const id of fingers.keys())moveFinger(id,null)
+}
+for(const name of Object.keys(controls)){
+ const button=$(name)
+ button.onpointerdown=e=>{
+  if(state!=='playing')return
+  e.preventDefault()
+  button.setPointerCapture(e.pointerId)
+  moveFinger(e.pointerId,name)
+ }
+ button.onpointermove=e=>{
+  if(!button.hasPointerCapture(e.pointerId)||state!=='playing')return
+  const target=document.elementFromPoint(e.clientX,e.clientY)
+  const next=target?.id
+  if(Object.hasOwn(controls,next)){
+   if(fingers.get(e.pointerId)!==next)moveFinger(e.pointerId,next)
+  }
+  else if(target?.className!=='pad')moveFinger(e.pointerId,null)
+ }
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>moveFinger(e.pointerId,null)
+}
+$('recover').onclick=()=>{if(state==='playing')_stepPressed.add('r')}
+$('pause').onclick=()=>{if(state==='playing')show('paused')}
+$('resume').onclick=()=>{if(state==='paused')show('playing')}
+addEventListener('pointerdown',_unlockSound)
+addEventListener('resize',releaseTouches)
+function suspend(){
+ releaseTouches()
+ if(state==='playing')show('paused')
+}
+addEventListener('blur',suspend)
+addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
 const canvas=$('road'),ctx=canvas.getContext('2d'),map=document.createElement('canvas')
 const {sin,cos,hypot,PI,atan2}=Math, lime='#daff36', ink='#12152a'
 const route=[],bots=[],marks=[],smoke=[]
@@ -504,6 +593,10 @@ function garage(){
  $('repair').disabled=!repair||repair>career.cash
  $('race').disabled=car.damage===100
  $('race').textContent=car.damage===100?'REPAIR REQUIRED':career.champion?'SPACE   /   REMATCH':'SPACE   /   START RACE'
+ if(touchMode.matches){
+  $('race').textContent=$('race').textContent.replace(/^SPACE +\/ +/,'')
+  $('repair').textContent=$('repair').textContent.slice(4)
+ }
  car.levels.forEach((level,i)=>{
   const button=$('upgrade'+i),cost=prices[level]
   button.textContent=(i+1)+'   '+packages[i]+'   ·   '+level+'/3    '+(cost?money(cost):'MAX')
@@ -769,30 +862,41 @@ function draw(){
  if(state!=='playing')return
  if(hitTime>0)rect(c,'rgba(255,45,30,'+hitTime*.55+')',0,0,w,h)
  const color=damage>=80?'#ff5264':damage>=50?'#ffb332':lime
+ const mobile=touchMode.matches
+ if(mobile){
+  rect(c,ink,7,42,137,44,6)
+  c.fillStyle=color;c.font='bold 12px monospace'
+  c.fillText('DMG '+damage+'%  '+Math.round(Math.abs(v)*.32)+' km/h',13,61)
+  rect(c,'#42485b',13,69,124,8)
+  rect(c,color,13,69,124*damage/100,8)
+ }else{
  rect(c,ink,12,h-109,156,51,5)
  c.fillStyle=color;c.font='bold 15px monospace'
  c.fillText('DAMAGE  '+damage+'%',23,h-87)
  rect(c,'#42485b',23,h-78,134,9)
  rect(c,color,23,h-78,134*damage/100,9)
- const scale=Math.min(w*.24,h*.26)/3200
- c.save();c.translate(w-3200*scale-12,h-2500*scale-12)
+ }
+ const scale=Math.min(w*.24,h*.26,mobile?110:Infinity)/3200
+ c.save();c.translate(mobile?(w-3200*scale)/2:w-3200*scale-12,h-2500*scale-(mobile&&w<440?105:12))
  rect(c,'#101327cc',0,0,3200*scale,2500*scale,10)
  c.scale(scale,scale);c.beginPath();for(let i=0;i<N;i+=6)c.lineTo(route[i].x,route[i].y)
  c.closePath();c.strokeStyle='#a2a6b6';c.lineWidth=4/scale;c.stroke()
  for(const b of bots){const p=at(b.p);dot(c,b.color,p.x,p.y,3/scale)}
  dot(c,lime,x,y,5/scale);c.restore()
  c.fillStyle='white';c.font='bold 17px monospace'
- rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)
+ if(!mobile){rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)}
  const wrong=cos(at(progress).a-heading)*Math.sign(v)<-.4
  const label=count>0?Math.ceil(count):clock<.65?'GO!':wrong?'WRONG WAY':combo?'DRIFT +'+Math.round(combo):flash>0?notice:''
  if(label){
-  c.textAlign='center';c.font='italic 900 '+(clock<.65?70:30)+'px sans-serif'
+  c.textAlign='center';c.font='italic 900 '+(clock<.65?(mobile?46:70):(mobile?22:30))+'px sans-serif'
   c.lineWidth=7;c.strokeStyle=ink;c.strokeText(label,w/2,h*.32);c.fillStyle=lime;c.fillText(label,w/2,h*.32);c.textAlign='start'
  }
 }
 $('best').textContent = best === null ? '—' : formatScore(best);
 
 function show(next) {
+  releaseTouches()
+  $('touch').hidden=next!=='playing'
   state = next;
   if(next==='garage')garage()
   if(next==='won'||next==='over'){
@@ -809,7 +913,7 @@ function startRound() {
   saved.set('vehicle',selected)
   reset();
   _stepPressed.clear();               // the key that started the round is not its first move
-  _stepClicks.clear();
+
   show('playing');
   sound(440, 0.12, 'square', 880);
 }
@@ -874,13 +978,13 @@ function frame() {
       update(STEP);
       _inStep = false;
       _stepPressed.clear();
-      _stepClicks.clear();
+
       _accumulator -= STEP;
     }
   }
-  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); }
   _pressed.clear();
-  _clicks.clear();
+
 
   if (typeof draw === 'function') draw(dt, _accumulator / STEP);
   $('score').textContent = formatScore(score);

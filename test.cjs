@@ -177,4 +177,45 @@ for(let i=0;i<3;i++){
 }
 assert.equal(JSON.stringify(career),original)
 console.log('Between-race menu and purchases passed')
+touchMode.matches=true
+_held.clear()
+show('garage')
+$('race').onclick()
+assert(!$('touch').hidden)
+const finger=pointerId=>({pointerId,preventDefault:noop})
+for(const key of Object.keys(controls)){
+ $(key).setPointerCapture=noop
+ $(key).hasPointerCapture=()=>true
+}
+$('gas').onpointerdown(finger(1))
+$('left').onpointerdown(finger(2))
+assert(isHeld('up')&&isHeld('left'))
+document.elementFromPoint=()=>({id:'drift'})
+$('gas').onpointermove(finger(1))
+assert(isHeld('action')&&isHeld('up')&&isHeld('left'))
+document.elementFromPoint=()=>({id:'right'})
+$('left').onpointermove(finger(2))
+assert(!isHeld('left')&&isHeld('right'))
+$('gas').onpointercancel(finger(1))
+assert(!isHeld('up')&&!isHeld('action')&&isHeld('right'))
+$('left').onlostpointercapture(finger(2))
+assert.equal(_held.size,0)
+$('brake').onpointerdown(finger(3))
+assert(isHeld('down'))
+$('brake').onpointerup(finger(3))
+assert(!isHeld('down'))
+$('recover').onclick()
+assert(_stepPressed.has('r'))
+$('gas').onpointerdown(finger(4))
+$('pause').onclick()
+assert.equal(state,'paused')
+assert($('touch').hidden&&!isHeld('up'))
+$('resume').onclick()
+assert.equal(state,'playing')
+for(const [width,height] of [[390,844],[844,390],[320,568]]){
+ canvas.width=width;canvas.height=height;draw()
+}
+suspend()
+assert.equal(state,'paused')
+console.log('Multitouch, cancellation, recovery and pause checks passed')
 `)
