@@ -136,13 +136,39 @@ for(let round=1;round<=10;round++){
  startRound()
  assert.equal(track,round)
  courses.add(N)
+ const driftSteps=[0,0,0],gripSteps=[0,0,0]
+ assert(bots.every(b=>b.kit>=1&&b.kit<=3))
+ assert(bots[0].kit>=bots[1].kit&&bots[1].kit>=bots[2].kit)
+ if(round===10)assert(bots.every(b=>b.kit===3))
+ assert(route.some(p=>p.line>40)&&route.some(p=>p.line< -40))
+ assert.equal(mini.path.length,N)
+ for(let i=0;i<N;i++){
+  const p=route[i],m=mini.path[i]
+  assert(Math.abs(m.sx-(p.x-p.y)/Math.sqrt(2))<1e-8)
+  assert(Math.abs(m.sy-(p.x+p.y)/Math.sqrt(6))<1e-8)
+ }
+ const markers=[]
+ const capture=new Proxy({arc:(x,y)=>markers.push([x,y])},{get:(o,k)=>o[k]??noop})
+ const bot=at(80,48),ghostCar=at(173,-34)
+ drawMinimap(capture,390,844,true,[{...bot,paint:'red'},{...ghostCar,ghost:true}])
+ for(const [i,p] of [bot,ghostCar,{x,y}].entries()){
+  const m=markers[i]
+  assert(Math.abs(m[0]-(p.x-p.y)/Math.sqrt(2))<1e-8)
+  assert(Math.abs(m[1]-(p.x+p.y)/Math.sqrt(6))<1e-8)
+ }
  _held.clear();_held.set('w','w')
  for(let i=0;i<18000&&state==='playing';i++){
   const p=at(progress+30),delta=atan2(p.y-y,p.x-x)-a
   _held.delete('turn')
   if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
   update(STEP)
+  for(const [id,b] of bots.entries()){
+   if(Math.abs(b.slip)>.19)driftSteps[id]++
+   if(Math.abs(b.slip)<.02)gripSteps[id]++
+   assert(Math.abs(b.lane)<=85)
+  }
  }
+ assert(driftSteps.every(n=>n>0)&&gripSteps.every(n=>n>0))
  console.log(track,N,place,damage,career.cash,current().levels)
  assert(progress>=3*N)
  assert.equal(career.champion,round===10)
@@ -175,8 +201,26 @@ assert.equal(track,2)
 assert.equal(state,'playing')
 damage=100;endRound(false,{})
 assert($('nextRace').disabled)
+career.cash=5000 // Every package is affordable even after paying for repairs.
 $('pit').onclick()
+const brokenCar=selected, beforeRepair=JSON.stringify(career)
+assert(!$('repair').disabled)
+for(let i=0;i<3;i++){
+ assert($('upgrade'+i).disabled)
+ $('upgrade'+i).onclick()
+ _pressed.add('Digit'+(i+1));frame()
+ assert.equal(JSON.stringify(career),beforeRepair)
+}
+choose((brokenCar+1)%3)
+assert(!$('upgrade0').disabled)
+choose(brokenCar)
+assert($('upgrade0').disabled)
 $('repair').onclick()
+assert.equal(career.cash,4600)
+for(let i=0;i<3;i++)assert(!$('upgrade'+i).disabled)
+_pressed.add('Digit2');frame()
+assert.equal(current().levels[1],1)
+assert.equal(career.cash,3750)
 $('back').onclick()
 assert.equal(state,'over')
 assert.equal($('nextRace').textContent,'Retry race')
@@ -224,7 +268,18 @@ assert.equal(state,'paused')
 assert($('touch').hidden&&!isHeld('up'))
 $('resume').onclick()
 assert.equal(state,'playing')
-for(const [width,height] of [[390,844],[844,390],[320,568]]){
+for(const [width,height] of [[390,844],[844,390],[320,568],[568,320],[430,932],[932,430]]){
+ const desktop=raceCamera(width,height,false,640)
+ const camera=raceCamera(width,height,true,640)
+ assert.equal(desktop.zoom,Math.max(.52,Math.min(width/760,height/540)))
+ assert(camera.zoom>=desktop.zoom*1.39)
+ assert.equal(raceCamera(width,height,true,0).lead,0)
+ assert(raceCamera(width,height,true,-148).lead<0)
+ const pad=3*Math.max(43,Math.min(width*.16,height*.19,80))
+ const reach=camera.lead*camera.zoom
+ assert(width/2-reach>40*camera.zoom)
+ if(width>height)assert(width/2-reach>=pad+10+39*camera.zoom)
+ else assert(camera.centerY+reach*tilt+40*camera.zoom<height-pad-12)
  canvas.width=width;canvas.height=height;draw()
 }
 suspend()

@@ -425,6 +425,8 @@ function build(round=career.round){
   if(!last||hypot(last.x-x,last.y-y)>=4)route.push({x,y})
  }
  N=route.length
+ planCorners()
+ buildMinimap()
  map.width=3200;map.height=2500
  const c=map.getContext('2d')
  rect(c,'#20695b',0,0,3200,2500)
@@ -498,6 +500,84 @@ function impact(speed,nx,ny){
   endRound(false,{title:'BREAKDOWN',detail:'100% damage · Race forfeited'})
  }
 }
+// Signed heading change across roughly 160 world units. Compare it to
+// nearby bends to pick an outside entry, inside apex and wide exit.
+function planCorners(){
+ const turns=route.map((_,i)=>{
+  const delta=at(i+19).a-at(i-19).a
+  return atan2(sin(delta),cos(delta))
+ })
+ for(let i=0;i<N;i++){
+  const turn=turns[i]
+  const adjacent=turns[(i+66)%N]+turns[(i+N-66)%N]
+  route[i].turn=turn
+  route[i].line=68*Math.tanh(2.5*(turn-.65*adjacent))
+ }
+}
+// Work backwards from each apex, carrying braking distances across the lap seam.
+function brakingProfile(grip){
+ const limits=route.map(p=>Math.sqrt(grip*160/Math.max(.01,Math.abs(p.turn))))
+ for(let i=2*N-1;i>=0;i--){
+  const next=limits[(i+1)%N]
+  limits[i%N]=Math.min(limits[i%N],Math.sqrt(next*next+2*430*4))
+ }
+ return limits
+}
+function botPose(b){
+ const p=at(b.p,b.lane)
+ p.a+=b.yaw
+ return p
+}
+function driftTrail(p){
+ if(Math.floor(clock*30)===Math.floor((clock-STEP)*30))return
+ marks.push({x:p.x,y:p.y,a:p.a})
+ if(marks.length>600)marks.shift()
+ smoke.push({x:p.x-22*cos(p.a),y:p.y-22*sin(p.a),life:1})
+}
+function driveBot(b,i,dt){
+ const index=(Math.floor(b.p)%N+N)%N
+ const pace=321+16*(track-1)-25*i+12*Math.max(0,Math.floor(b.p/N))
+ let target=Math.min(pace,b.limits[index]),lane=route[(index+10)%N].line
+ const turn=route[(index+5)%N].turn
+ // Sliding lets the driver carry more speed through a tight apex.
+ target=Math.min(pace,target*(1+.14*Math.abs(b.slip)))
+ const center=at(progress)
+ const playerLane=(y-center.y)*cos(center.a)-(x-center.x)*sin(center.a)
+ function avoid(pos,offset,speed){
+  const gap=((pos-b.p)%N+N)%N
+  if(gap>48||Math.abs(offset-lane)>50&&Math.abs(offset-b.lane)>50)return
+  const side=Math.abs(offset)>38?-Math.sign(offset):b.lane>=offset?1:-1
+  lane=offset+side*53
+  if(gap<24&&Math.abs(offset-b.lane)<38)target=Math.min(target,Math.max(0,speed+5*(gap-19)))
+ }
+ for(const other of bots)if(b!==other)avoid(other.p,other.lane,other.speed)
+ const gap=((progress-b.p)%N+1.5*N)%N-.5*N
+ const playerSpeed=v*cos(heading-center.a)
+ // Hold one side as a faster car passes instead of crossing its path.
+ if(gap< -40||gap>24)b.yieldSide=0
+ if(gap>=-40&&gap<0&&playerSpeed>b.speed+15&&!b.yieldSide){
+  b.yieldSide=Math.abs(playerLane)>35?-Math.sign(playerLane):Math.sign(b.lane-playerLane)||1
+ }
+ if(b.yieldSide)lane=b.yieldSide*Math.max(51,Math.abs(lane))
+ else if(gap>=0)avoid(progress,playerLane,playerSpeed)
+ lane=Math.max(-80,Math.min(80,lane))
+ const lateral=Math.max(-120,Math.min(120,(lane-b.lane)*5))
+ b.lane+=lateral*dt
+ // Rotate into the bend as tire load approaches the grip limit.
+ const load=Math.abs(turn)*b.speed*b.speed/(160*b.grip)
+ const slip=Math.sign(turn)*Math.max(0,Math.min(.48,(load-.67)*1.7))
+ b.slip+=(slip-b.slip)*(1-Math.exp(-dt*10))
+ const drift=Math.abs(b.slip)
+ b.speed+=Math.max(-520*dt,Math.min(255*dt,target-b.speed))
+ const pathFactor=Math.max(.82,Math.min(1.2,1-b.lane*turn/160))
+ const forward=Math.sqrt(Math.max(0,b.speed*b.speed-lateral*lateral))
+ b.p+=dt*forward/(4.22*pathFactor)
+ const angle=atan2(lateral,Math.max(180,forward))+b.slip
+ b.yaw+=(angle-b.yaw)*(1-Math.exp(-dt*15))
+ const p=botPose(b)
+ if(drift>.19&&b.speed>135)driftTrail(p)
+ return p
+}
 function collisions(dt){
  hitTime=Math.max(0,hitTime-dt);wallDelay-=dt
  for(let i=sparks.length-1;i>=0;i--){
@@ -509,9 +589,8 @@ function collisions(dt){
  for(const [i,b] of bots.entries()){
   b.cooldown=(b.cooldown||0)-dt
   const before=at(b.p,b.lane)
-  b.p+=dt*(321+16*(track-1)-25*i+12*Math.floor(b.p/N)+17*sin(clock+i))/4.22
+  const p=driveBot(b,i,dt)
   if(b.p>progress)place++
-  const p=at(b.p,b.lane)
   const hit=contact({x,y,a,id:selected},{...p,id:i})
   if(!hit){b.touching=false;continue}
   const {nx,ny,depth}=hit
@@ -523,7 +602,7 @@ function collisions(dt){
   if(damage===100)return
   b.touching=true
   // Let a rival yield its lane so a bumper contact cannot lock two cars together.
-  const side=ny*cos(p.a)-nx*sin(p.a)
+  const side=ny*cos(p.a-b.yaw)-nx*sin(p.a-b.yaw)
   const shift=Math.max(-85,Math.min(85,b.lane-side*depth*.5))-b.lane
   b.lane+=shift
   x+=nx*(depth+side*shift);y+=ny*(depth+side*shift)
@@ -553,7 +632,12 @@ function reset(){
  damage=trial?0:current().damage
  hitTime=wallDelay=sparks.length=0
  progress=-80;recover();bots.length=0
- if(!trial)for(let i=0;i<3;i++)bots.push({p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
+ if(!trial)for(let i=0;i<3;i++){
+  const grip=455+13*track-24*i
+  bots.push({grip,limits:brakingProfile(grip),
+  kit:Math.min(3,1+Math.floor((track-1+2*(2-i))/4)),speed:295-25*i,yaw:0,slip:0,
+  p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
+ }
  x-=48;score=clock=flash=grace=0;marks.length=smoke.length=0;count=3;place=4
  ticks=0;replay=[];if(trial)recordFrame()
 }
@@ -587,10 +671,7 @@ function update(dt){
  else if(slip>.29&&v>135&&cos(heading-at(progress).a)>.2){
   slide=Math.min(1,.25+(slip-.29)*1.35)
   combo+=slip*v*dt*tune.drift;grace=.36
-  if(Math.floor(clock*30)!==Math.floor((clock-dt)*30)){
-   marks.push({x,y,a});if(marks.length>600)marks.shift()
-   smoke.push({x:x-22*cos(a),y:y-22*sin(a),life:1})
-  }
+  driftTrail({x,y,a})
  }else if(combo&&(grace-=dt)<=0){
   score+=Math.round(combo);message('+'+Math.round(combo));combo=0;sound(670,.09,'sine',990)
  }
@@ -619,6 +700,7 @@ if(!career||!valid(career.round,10)||!career.round||!valid(career.cash,Number.MA
  !Array.isArray(career.cars)||career.cars.length!==3||!career.cars.every(c=>valid(c?.damage,100)&&
  Array.isArray(c.levels)&&c.levels.length===3&&c.levels.every(n=>valid(n,3))))career=freshCareer()
 const current=()=>career.cars[selected]
+const needsRepair=()=>current().damage===100
 const money=n=>'$'+n.toLocaleString('en-US')
 function saveCareer(){saved.set('championship',career)}
 function tuning(){
@@ -646,12 +728,12 @@ function garage(){
  const car=current(),repair=car.damage*4
  $('event').textContent='RACE '+career.round+' / 10   ·   '+circuits[career.round-1]
  $('wallet').textContent=money(career.cash)
- $('receipt').textContent=car.damage===100?'Repair or select another car':'Select a package to buy the next level'
+ $('receipt').textContent=needsRepair()?'Repair this car before upgrading or racing':'Select a package to buy the next level'
  $('goal').textContent=career.champion?'DRIFT KING  /  Championship won':career.round===10?'Win this race to become Drift King':'Finish to advance • Win race 10 for the title'
  $('repair').textContent='R   Repair · '+car.damage+'% damage   /   '+money(repair)
  $('repair').disabled=!repair||repair>career.cash
- $('race').disabled=car.damage===100
- $('race').textContent=car.damage===100?'REPAIR REQUIRED':career.champion?'SPACE   /   REMATCH':'SPACE   /   START RACE'
+ $('race').disabled=needsRepair()
+ $('race').textContent=needsRepair()?'REPAIR REQUIRED':career.champion?'SPACE   /   REMATCH':'SPACE   /   START RACE'
  if(touchMode.matches){
   $('race').textContent=$('race').textContent.replace(/^SPACE +\/ +/,'')
   $('repair').textContent=$('repair').textContent.slice(4)
@@ -659,12 +741,12 @@ function garage(){
  car.levels.forEach((level,i)=>{
   const button=$('upgrade'+i),cost=prices[level]
   button.textContent=(i+1)+'   '+packages[i]+'   ·   '+level+'/3    '+(cost?money(cost):'MAX')
-  button.disabled=!cost||career.cash<cost
+  button.disabled=needsRepair()||!cost||career.cash<cost
  })
  $('aero').textContent='Cosmetic kit • Drift ×'+tuning().drift.toFixed(2)
 }
 function buy(i){
- if(state!=='garage')return
+ if(state!=='garage'||(i!==3&&needsRepair()))return
  const car=current(),cost=i===3?car.damage*4:prices[car.levels[i]]
  if(!cost||cost>career.cash){
   $('receipt').textContent=cost?'Need '+money(cost-career.cash)+' more':i===3?'No repairs needed':'Already fully upgraded'
@@ -1257,6 +1339,56 @@ function roadAudio(){
  tires.source.playbackRate.setTargetAtTime(mix.squeal,now,.04)
  tires.level.gain.setTargetAtTime(mix.intensity,now,slide?.023:.068)
 }
+// Same rotation and vertical scale as the road canvas, without camera pan.
+function projectRoad(p,cx=0,cy=0){
+ const dx=p.x-cx,dy=p.y-cy
+ return {sx:dx*cos(yaw)-dy*sin(yaw),sy:(dx*sin(yaw)+dy*cos(yaw))*tilt}
+}
+let mini
+function buildMinimap(){
+ const path=route.map(p=>projectRoad(p))
+ const xs=path.map(p=>p.sx),ys=path.map(p=>p.sy)
+ const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+ mini={path,cx:(left+right)/2,cy:(top+bottom)/2,width:right-left,height:bottom-top}
+}
+function drawMinimap(c,w,h,mobile,racers){
+ const width=Math.min(w*.28,h*.34,mobile?120:250)
+ // Allow for a car at the outer barrier plus its marker on every side.
+ const scale=(width-14)/(mini.width+320)
+ const height=(mini.height+320*tilt)*scale+14
+ const left=mobile?(w<500?w-width-8:(w-width)/2+26):w-width-12
+ const top=h-height-(mobile&&w<500?Math.min(w*.25,125)+36:12)
+ c.save();c.translate(left,top)
+ rect(c,'#101327df',0,0,width,height,10)
+ c.translate(width/2-mini.cx*scale,height/2-mini.cy*scale)
+ c.scale(scale,scale)
+ c.beginPath()
+ for(const p of mini.path)c.lineTo(p.sx,p.sy)
+ c.closePath();c.strokeStyle='#a2a6b6';c.lineWidth=(mobile?3:4)/scale;c.stroke()
+ const start=projectRoad(at(0,-135)),end=projectRoad(at(0,135))
+ c.beginPath();c.moveTo(start.sx,start.sy);c.lineTo(end.sx,end.sy)
+ c.strokeStyle='white';c.lineWidth=2/scale;c.stroke()
+ for(const p of racers){
+  if(p.player)continue
+  const {sx,sy}=projectRoad(p)
+  dot(c,p.paint,sx,sy,(p.ghost?4:3)/scale)
+ }
+ const player=projectRoad({x,y})
+ dot(c,ink,player.sx,player.sy,5.5/scale)
+ dot(c,lime,player.sx,player.sy,4.5/scale)
+ c.restore()
+}
+function raceCamera(w,h,mobile,speed){
+ const base=Math.max(.52,Math.min(w/760,h/540))
+ if(!mobile)return {zoom:base,centerY:h*.54,lead:speed*.24}
+ const portrait=h>=w
+ const zoom=base*(portrait?1.6:1.4)
+ // Limit look-ahead in screen pixels so the car stays clear of the D-pad.
+ const padWidth=10+3*Math.max(43,Math.min(w*.16,h*.19,80))
+ const sideRoom=portrait?w*.19:Math.max(0,w/2-padWidth-40*zoom)
+ const maxLead=Math.min(sideRoom,h*.12/tilt)/zoom
+ return {zoom,centerY:h*(portrait?.46:.5),lead:Math.sign(speed)*Math.min(Math.abs(speed)*.24,maxLead)}
+}
 function draw(){
  const c=ctx,w=canvas.width,h=canvas.height,title=state==='title'
  roadAudio()
@@ -1265,11 +1397,11 @@ function draw(){
  $('lap').textContent='R'+track+'  LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
  if(trial)$('lap').textContent=ghost?'PB '+stamp(ghost.ticks):'TIME TRIAL'
  if(title||state==='garage'||state==='trials'){showroom(c,w,h,title);return}
- const zoom=Math.max(.52,Math.min(w/760,h/540))
+ const {zoom,centerY,lead}=raceCamera(w,h,touchMode.matches,v)
  c.save();rect(c,'#194e48',0,0,w,h)
- c.translate(w/2,h*.54);c.scale(zoom,zoom)
+ c.translate(w/2,centerY);c.scale(zoom,zoom)
  c.save();c.scale(1,tilt);c.rotate(yaw)
- const cx=x+cos(heading)*v*.24,cy=y+sin(heading)*v*.24
+ const cx=x+cos(heading)*lead,cy=y+sin(heading)*lead
  c.translate(-cx,-cy)
  c.drawImage(map,0,0)
  for(const m of marks){
@@ -1278,11 +1410,8 @@ function draw(){
   c.restore()
  }
  c.restore()
- function project(p){
-  const dx=p.x-cx,dy=p.y-cy
-  return {sx:(dx-dy)*Math.SQRT1_2,sy:(dx+dy)*Math.SQRT1_2*tilt}
- }
- const racers=bots.map((b,i)=>({...at(b.p,b.lane),id:i,paint:b.color}))
+ const project=p=>projectRoad(p,cx,cy)
+ const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit}))
  const rival=trial?ghostAt(ticks):null
  if(rival)racers.push(rival)
  racers.push({x,y,a,id:selected,...fleet[selected],player:true})
@@ -1292,7 +1421,7 @@ function draw(){
   c.save();c.translate(p.sx,p.sy)
   if(p.ghost)c.globalAlpha=.52
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:0)
+  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:(p.kit??0))
   if(p.player){
    c.fillStyle=lime;c.beginPath();c.moveTo(-8,-45);c.lineTo(8,-45);c.lineTo(0,-36);c.fill()
   }
@@ -1333,14 +1462,7 @@ function draw(){
  rect(c,'#42485b',23,h-78,134,9)
  rect(c,color,23,h-78,134*damage/100,9)
  }
- const scale=Math.min(w*.24,h*.26,mobile?110:Infinity)/3200
- c.save();c.translate(mobile?(w<500?w-3200*scale-8:(w-3200*scale)/2+26):w-3200*scale-12,h-2500*scale-(mobile&&w<500?Math.min(w*.25,125)+36:12))
- rect(c,'#101327cc',0,0,3200*scale,2500*scale,10)
- c.scale(scale,scale);c.beginPath();for(let i=0;i<N;i+=6)c.lineTo(route[i].x,route[i].y)
- c.closePath();c.strokeStyle='#a2a6b6';c.lineWidth=4/scale;c.stroke()
- for(const b of bots){const p=at(b.p);dot(c,b.color,p.x,p.y,3/scale)}
- if(rival)dot(c,'#81faff',rival.x,rival.y,5/scale)
- dot(c,lime,x,y,5/scale);c.restore()
+ drawMinimap(c,w,h,mobile,racers)
  c.fillStyle='white';c.font='bold 17px monospace'
  if(!mobile){rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)}
  const wrong=cos(at(progress).a-heading)*Math.sign(v)<-.4
@@ -1365,14 +1487,14 @@ function show(next) {
   if(next==='garage')garage()
   if(next==='won'||next==='over'){
     $('balance').textContent=money(career.cash)+' available  ·  '+fleet[selected].name+'  ·  '+current().damage+'% damage'
-    $('nextRace').disabled=current().damage===100
-    $('nextRace').textContent=current().damage===100?'Repair required':track<career.round?'Next race':career.champion?'Rematch':'Retry race'
+    $('nextRace').disabled=needsRepair()
+    $('nextRace').textContent=needsRepair()?'Repair required':track<career.round?'Next race':career.champion?'Rematch':'Retry race'
   }
   for (const id of ['intro','finale','trials','timed','title', 'garage', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
 }
 
 function startRound() {
-  if(!trial&&current().damage===100)return
+  if(!trial&&needsRepair())return
   const round=trial?course:career.round
   if(track!==round)build(round)
   if(!trial)saved.set('vehicle',selected)
