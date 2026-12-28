@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict')
-const noop=()=>{}, context=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(obj,key)=>obj[key]??noop})
+const noop=()=>{}, context=new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(obj,key)=>obj[key]??noop})
 const elements={}
 const document={createElement:()=>({getContext:()=>context}),documentElement:{style:{setProperty:noop}},querySelectorAll:()=>[],getElementById:id=>elements[id]??={setAttribute:noop,classList:{toggle:noop},getContext:()=>context}}
 const storage=new Map()
@@ -286,6 +286,47 @@ suspend()
 assert.equal(state,'paused')
 console.log('Multitouch, cancellation, recovery and pause checks passed')
 show('title')
+// Only a fresh press in the last quarter second qualifies.
+function launchTest(remaining,input,release=false){
+ _held.clear()
+ startRound()
+ while(count>remaining+1e-9)update(STEP)
+ if(input==='touch')$('steer').onpointerdown(finger(7,75,22))
+ else _held.set('gas',input)
+ update(STEP)
+ if(release)_held.clear()
+ while(count>0)update(STEP)
+ for(let i=0;i<30;i++)update(STEP)
+ return v
+}
+$('nightToggle').onclick()
+assert(night&&saved.get('night',false))
+const ordinary=launchTest(3,'w')
+assert(!perfectLaunch&&!smoke.length)
+draw()
+assert.equal(beam.width,480)
+assert.equal(darkness.width,canvas.width)
+$('nightToggle').onclick()
+assert(!night&&!saved.get('night',true))
+assert.equal(launchTest(.25+STEP,'ArrowUp'),ordinary)
+assert(!perfectLaunch)
+launchTest(.15,'w',true)
+assert(!perfectLaunch)
+assert(launchTest(.25,'w')>ordinary*1.5)
+assert(perfectLaunch&&smoke.length)
+const labels=[]
+context.fillText=label=>labels.push(label)
+draw()
+assert(labels.includes('Perfect Launch!'))
+context.fillText=noop
+for(let i=0;i<130;i++)update(STEP)
+const priorSpeed=v
+update(STEP)
+assert(Math.abs(v-(priorSpeed+tune.power*STEP)*Math.exp(-STEP*.46))<1e-6)
+assert(launchTest(.1,'touch')>ordinary*1.5)
+assert(perfectLaunch&&smoke.length)
+show('title')
+console.log('Perfect launch timing, smoke, message, touch and boost expiry passed')
 const campaign=JSON.stringify(career)
 $('timeMode').onclick()
 assert.equal(state,'trials')
@@ -395,5 +436,23 @@ show('playing');roadAudio()
 toggleSound();roadAudio();assert(!motor&&!tires)
 toggleSound();roadAudio();assert(motor&&tires)
 show('timed');assert(!motor&&!tires)
+show('title')
+career=freshCareer()
+career.round=10
+career.champion=true
+_muted=true
+const previous={...stats}
+startRound()
+damage=0;place=1
+endRound(true,{})
+assert.equal(stats.titles,previous.titles+1)
+assert.equal(stats.races,previous.races+1)
+assert.equal(stats.finishes,previous.finishes+1)
+assert.deepEqual(saved.get('stats-v1'),stats)
+$('openStats').onclick()
+assert.equal(state,'stats')
+assert.equal($('laps').innerHTML.split('<tr>').length,11)
+$('closeStats').onclick()
+assert.equal(state,'title')
 console.log('Player engine, shifting, tire slip and audio cleanup passed')
 `)
