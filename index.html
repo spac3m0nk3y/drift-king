@@ -8,6 +8,7 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
   canvas { display: block; }
+  html:has(#touch:not([hidden])), body:has(#touch:not([hidden])), body:has(#touch:not([hidden])) #road { touch-action: none; }
   #hud { position: fixed; inset: 16px 20px auto 20px; display: flex; justify-content: space-between; font-size: 20px; pointer-events: none; }
   .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
   .screen.show { display: grid; }
@@ -354,6 +355,17 @@ let state = 'intro', score = 0, best = saved.get('best', null), shake = 0;
 let _helpFrom = 'title';
 
 const touchMode=globalThis.matchMedia?.('(any-pointer:coarse)')??{matches:false}
+// Driving uses pointer events. Suppress Safari's native zoom gestures while
+// racing, but keep the tap-generated clicks used by Pause and Reset car.
+function preventRaceZoom(event){
+ if(state!=='playing'||!event.cancelable)return
+ if(event.type==='touchstart'&&event.target.closest?.('#tools'))return
+ if(event.type==='touchmove'&&event.touches.length<2)return
+ event.preventDefault()
+}
+for(const type of ['gesturestart','gesturechange','touchstart','touchmove']){
+ addEventListener(type,preventRaceZoom,{capture:true,passive:false})
+}
 const fingers=new Map()
 const controls={left:'ArrowLeft',right:'ArrowRight',gas:'ArrowUp',brake:'ArrowDown',drift:'Space'}
 function moveFinger(id,names){
@@ -560,6 +572,17 @@ function driftTrail(p){
  if(marks.length>600)marks.shift()
  smoke.push({x:p.x-22*cos(p.a),y:p.y-22*sin(p.a),life:1})
 }
+const tireRadius=6.3
+const newWheels=()=>({front:0,rear:0,blur:0})
+let playerWheels,ghostWheels
+function rollWheels(wheels,speed,dt,handbrake=false){
+ // The contact patch moves backward relative to the chassis.
+ const rotation=speed*dt/tireRadius
+ wheels.front-=rotation
+ if(!handbrake)wheels.rear-=rotation
+ wheels.locked=handbrake
+ wheels.blur=Math.min(1,Math.max(0,(Math.abs(speed)-100)/240))
+}
 function driveBot(b,i,dt){
  const index=(Math.floor(b.p)%N+N)%N
  const pace=321+16*(track-1)-25*i+12*Math.max(0,Math.floor(b.p/N))
@@ -600,6 +623,7 @@ function driveBot(b,i,dt){
  b.p+=dt*forward/(4.22*pathFactor)
  const angle=atan2(lateral,Math.max(180,forward))+b.slip
  b.yaw+=(angle-b.yaw)*(1-Math.exp(-dt*15))
+ rollWheels(b.wheels,forward*cos(b.yaw)+lateral*sin(b.yaw),dt)
  const p=botPose(b)
  if(drift>.19&&b.speed>135)driftTrail(p)
  return p
@@ -657,6 +681,7 @@ let gasHeld,launchReady,perfectLaunch
 function reset(){
  gasHeld=isHeld('up')
  launchReady=perfectLaunch=false
+ playerWheels=newWheels();ghostWheels=newWheels()
  gear=slide=0
  tune=tuning()
  damage=trial?0:current().damage
@@ -664,7 +689,7 @@ function reset(){
  progress=-80;recover();bots.length=0
  if(!trial)for(let i=0;i<3;i++){
   const grip=455+13*track-24*i
-  bots.push({grip,limits:brakingProfile(grip),
+  bots.push({grip,wheels:newWheels(),limits:brakingProfile(grip),
   kit:Math.min(3,1+Math.floor((track-1+2*(2-i))/4)),speed:295-25*i,yaw:0,slip:0,
   p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
  }
@@ -708,6 +733,16 @@ function update(dt){
  v=Math.max(-148,Math.min(tune.speed,v*Math.exp(-dt*(off?3.5:hand?1.15:isHeld('up')?.46:.87))))
  a+=steer*Math.min(1,Math.abs(v)/100)*Math.sign(v)*(hand?tune.steer:tune.turn)*dt
  heading+=(a-heading)*(1-Math.exp(-dt*(hand?tune.grip:10)))
+ rollWheels(playerWheels,v*cos(heading-a),dt,hand)
+ if(trial&&ghost&&ticks<=ghost.ticks){
+  // Reconstruct signed travel from the existing six-tick replay samples.
+  const i=Math.floor((ticks-1)/6)*3,s=ghost.samples
+  if(i+5<s.length){
+   const angle=s[i+2]/1000
+   const distance=((s[i+3]-s[i])*cos(angle)+(s[i+4]-s[i+1])*sin(angle))/10
+   rollWheels(ghostWheels,distance/(6*dt),dt)
+  }
+ }
  x+=cos(heading)*v*dt;y+=sin(heading)*v*dt
  collisions(dt)
  if(damage===100)return
@@ -908,16 +943,21 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null){
  }
  for(const x of [-18,zcar?20:18]){
   const y=(width+flare)*side
-  disc(x,y,5,6.3,dark)
+  disc(x,y,5,tireRadius,dark)
   disc(x,y,5,4,rim)
   disc(x,y,5,3.35,dark)
+  const phase=spin?(x<0?spin.rear:spin.front):0
+  // Reduce spoke contrast at speed to avoid the wagon-wheel illusion.
+  const blur=x<0&&spin?.locked?0:spin?.blur??0
+  if(blur)disc(x,y,5,3.35,'rgba(192,204,224,'+blur*.48+')')
   for(let i=0;i<6;i++){
-   const t=i*PI/3+(spin?(x<0?spin.rear:spin.front):0)
+   const t=i*PI/3+phase
    face(rim,[x,y,5],[x+3.6*cos(t),y,5+3.6*sin(t)],[x+3.6*cos(t+.35),y,5+3.6*sin(t+.35)])
   }
   if(spin){
-   const phase=x<0?spin.rear:spin.front
-   disc(x+3*cos(phase),y,5+3*sin(phase),.62,lime)
+   const racing=spin.blur!==undefined
+   const radius=racing?4.4:3
+   disc(x+radius*cos(phase),y,5+radius*sin(phase),racing?1.25:.62,lime)
   }
   disc(x,y,5,1,rim)
  }
@@ -1568,17 +1608,17 @@ function draw(){
  }
  c.restore()
  const project=p=>projectRoad(p,cx,cy)
- const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit}))
+ const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit,wheels:b.wheels}))
  const rival=trial?ghostAt(ticks):null
- if(rival)racers.push(rival)
- racers.push({x,y,a,id:selected,...fleet[selected],player:true})
+ if(rival)racers.push({...rival,wheels:ghostWheels})
+ racers.push({x,y,a,id:selected,...fleet[selected],player:true,wheels:playerWheels})
  for(const p of racers)Object.assign(p,project(p))
  for(const p of racers.sort((a,b)=>a.sy-b.sy)){
   if(Math.abs(p.sx)>w/(2*zoom)+50||Math.abs(p.sy)>h/(2*zoom)+60)continue
   c.save();c.translate(p.sx,p.sy)
   if(p.ghost)c.globalAlpha=.52
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:(p.kit??0))
+  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:(p.kit??0),p.wheels)
   c.restore()
  }
  if(night)nightLights(c,racers,w,h,zoom,centerY)

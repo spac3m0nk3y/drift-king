@@ -29,10 +29,16 @@ assert.equal(state,'playing')
 _held.clear()
 _held.set('w','w')
 function step(){update(STEP)}
+assert.equal(playerWheels.front,0)
 for(let i=0;i<540;i++)step()
+assert(playerWheels.front<0&&playerWheels.front===playerWheels.rear)
+assert(bots.every(b=>b.wheels.front<0))
+const beforeSlide=playerWheels.rear
 assert(v>200)
 _held.set('d','d');_held.set('Space','Space')
 for(let i=0;i<45;i++)step()
+assert.equal(playerWheels.rear,beforeSlide)
+assert(playerWheels.front<beforeSlide)
 assert(combo>0)
 assert(slide>0)
 _held.clear()
@@ -54,6 +60,15 @@ assert(['won','over'].includes(state))
 draw();startRound();assert.equal(score,0);assert.equal(count,3)
 }
 career=freshCareer();startRound()
+_held.clear()
+count=0
+step()
+assert.equal(playerWheels.front,0)
+_held.set('s','s')
+step()
+assert(playerWheels.front>0&&playerWheels.rear===playerWheels.front)
+_held.clear()
+startRound()
 const box={x:0,y:0,a:0,id:0}
 assert(contact(box,{...box,x:56}))
 assert.equal(contact(box,{...box,y:25}),null)
@@ -240,6 +255,14 @@ _held.clear()
 show('garage')
 $('race').onclick()
 assert(!$('touch').hidden)
+function zoomBlocked(type,touches=1,tool=false){
+ let blocked=false
+ preventRaceZoom({type,cancelable:true,touches:{length:touches},target:{closest:()=>tool},preventDefault(){blocked=true}})
+ return blocked
+}
+assert(zoomBlocked('gesturestart')&&zoomBlocked('gesturechange'))
+assert(zoomBlocked('touchstart')&&zoomBlocked('touchmove',2))
+assert(!zoomBlocked('touchstart',1,true)&&!zoomBlocked('touchmove'))
 const finger=(pointerId,clientX=0,clientY=0)=>({pointerId,clientX,clientY,preventDefault:noop})
 for(const key of ['steer','drift']){
  $(key).setPointerCapture=noop
@@ -266,6 +289,7 @@ $('steer').onpointerdown(finger(4,75,25))
 $('pause').onclick()
 assert.equal(state,'paused')
 assert($('touch').hidden&&!isHeld('up'))
+assert(!zoomBlocked('gesturestart')&&!zoomBlocked('touchstart')&&!zoomBlocked('touchmove',2))
 $('resume').onclick()
 assert.equal(state,'playing')
 for(const [width,height] of [[390,844],[844,390],[320,568],[568,320],[430,932],[932,430]]){
@@ -349,6 +373,10 @@ setupTrial(-1);assert.equal(ghost.ticks,pb)
 assert(Number.isFinite(ghostAt(57).x))
 assert.equal(ghostAt(pb+1),null)
 startRound();draw()
+count=0
+for(let i=0;i<60;i++)update(STEP)
+assert(ghostWheels.front<0)
+draw()
 ticks=pb+50;finishTrial()
 assert.equal(ghost.ticks,pb)
 startRound()
