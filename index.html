@@ -1231,6 +1231,34 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  }
  const back=zcar?-27:-25,hood=zcar?8:15,rear=panda?-15:-12,top=zcar?-2:4
  const w=width-1,t=w-2
+ function mirror(s){
+  // Local coordinates run forward, out from the door, and up from the beltline.
+  const mount=hood-(panda?4:5)
+  const scale=.8
+  const at=(x,y,z)=>[mount+x*scale,s*(w+y*scale),11+z*scale]
+  const shell=panda?dark:paint
+  face(dark,at(-1,0,0),at(1,0,0),at(.4,3,2.6),at(-1,3,2.6))
+  face('#444f64',at(.4,0,1.25),at(.9,0,.3),at(.4,3,2.6),at(-.4,3,2.6))
+  // Beveled housing with a dark seal around the rear-facing glass.
+  const outline=[[2,2.1],[6.4,2.1],[7,2.7],[7,4.45],[6.4,5],[2.6,5],[2,4.4]]
+  const back=outline.map(([y,z])=>at(-1.25,y,z))
+  const cap=outline.map(([y,z])=>at(1.45,4.5+(y-4.5)*.84,3.6+(z-3.6)*.76))
+  for(let i=0;i<outline.length;i++){
+   const j=(i+1)%outline.length
+   const dy=outline[j][0]-outline[i][0],dz=outline[j][1]-outline[i][1]
+   const a=back[i],b=cap[i]
+   if((dz*s*ca*up-dy*vertical)*2.7*scale+sa*up*(dy*(b[2]-a[2])-dz*s*(b[1]-a[1]))<=0)continue
+   face(i===4?(panda?'#586375':paint):panda?'#202739':shade,a,back[j],cap[j],b)
+  }
+  if(front>0)face(shell,...cap)
+  else{
+   face(dark,...back)
+   face('#9cc9e3',...outline.map(([y,z])=>at(-1.25,4.5+(y-4.5)*.83,3.55+(z-3.55)*.74)))
+   face('#e1f6ff',at(-1.25,3,2.6),at(-1.25,3.9,2.6),at(-1.25,5.1,4.5),at(-1.25,4.2,4.5))
+  }
+ }
+ // The cabin hides the far mirror when seen from the side.
+ mirror(-side)
  // Test each sloped pane against the camera independently. Its projected
  // area reaches zero at the silhouette, not at the side-on view.
  for(const direction of [-1,1]){
@@ -1248,6 +1276,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  }
  deck(rear,top,t,roof,paint)
  deck(rear,top,t-.7,roof,'#ffffff22')
+ mirror(side)
  if(kit===3){
   function endplate(y){
    panel(-35,-26,21,26,shade,y)
@@ -1288,8 +1317,7 @@ const prior=saved.get('stats-v1',null)
 const validStat=n=>valid(n,Number.MAX_SAFE_INTEGER)
 const stats=prior&&[prior.titles,prior.races,prior.finishes,prior.earnings].every(validStat)&&
  Array.isArray(prior.wins)&&prior.wins.length===fleet.length&&prior.wins.every(validStat)?prior:{
- titles:career.champion?1:0, races:0, finishes:0, earnings:0, wins:fleet.map(()=>0),
- legacy:career.round>1||career.champion||career.cash>0||current().damage>0
+ titles:career.champion?1:0, races:0, finishes:0, earnings:0, wins:fleet.map(()=>0)
 }
 $('openStats').onclick=()=>{
  const wins=stats.wins.reduce((sum,n)=>sum+n,0), most=Math.max(...stats.wins)
@@ -1301,7 +1329,7 @@ $('openStats').onclick=()=>{
   ['Most wins by car',most?leaders.join(' / ')+' ('+most+')':'—']
  ]
  $('totals').innerHTML=rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')
- $('tracking').textContent=(stats.legacy?'Race totals, car wins and earnings start with this update. ':'')+'Each final win counts as a title, including rematches. Abandoned races are excluded.'
+ $('tracking').textContent='Each final win counts as a title, including rematches. Abandoned races are excluded.'
  $('laps').innerHTML=circuits.map((name,i)=>{
   const pb=trialRecord(i+1)
   return '<tr><td>'+name+'</td><td>'+(pb?fleet[pb.id].name:'—')+'</td><td>'+(pb?stamp(pb.ticks):'—')+'</td></tr>'

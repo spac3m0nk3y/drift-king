@@ -7,6 +7,19 @@ const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.s
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
+// Every model has two rear-facing mirror panes, with housings facing forward.
+for(let id=0;id<3;id++)for(const angle of [.65,PI-.65,-.65,PI+.65]){
+ const panes=[]
+ let start
+ const drawing=new Proxy({
+  beginPath(){start=null},
+  lineTo(x){if(start===null)start=x},
+  fill(){if(this.fillStyle==='#9cc9e3')panes.push(start)}
+ },{get:(o,k)=>o[k]??noop})
+ car(drawing,angle,id,fleet[id].paint,fleet[id].shade,.38,3)
+ assert.equal(panes.length,sin(angle)<0?2:0)
+ if(panes.length)assert(Math.abs(panes[0]-panes[1])>10)
+}
 // The GT wing blade must sit between two distinct striped endplates.
 for(const angle of [.65,PI-.65,-.65,PI+.65]){
  const layers=[]
