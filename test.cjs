@@ -7,6 +7,23 @@ const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.s
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
+// The GT wing blade must sit between two distinct striped endplates.
+for(const angle of [.65,PI-.65,-.65,PI+.65]){
+ const layers=[]
+ let xs=[]
+ const wing=new Proxy({
+  beginPath(){xs=[]},
+  lineTo(x){xs.push(x)},
+  fill(){
+   if(this.fillStyle==='#4f586d')layers.push('blade')
+   if(this.fillStyle===lime&&Math.abs(Math.max(...xs)-Math.min(...xs)-9*Math.abs(cos(angle)))<1e-6)
+    layers.push(Math.round((xs[0]+35*cos(angle))/-sin(angle)))
+  }
+ },{get:(o,k)=>o[k]??noop})
+ car(wing,angle,0,fleet[0].paint,fleet[0].shade,.38,3)
+ const near=17*Math.sign(cos(angle))
+ assert.deepEqual(layers,[-near,'blade',near])
+}
 // Both windshields remain visible across either side-on view.
 function glassCount(angle,id,vertical=tilt){
  let panes=0
@@ -462,12 +479,25 @@ assert(launchTest(.1,'touch')>ordinary*1.5)
 assert(perfectLaunch&&smoke.length)
 show('title')
 console.log('Perfect launch timing, smoke, message, touch and boost expiry passed')
+career.rims=[5]
+current().rim=5
+current().levels=[3,3,3]
 const campaign=JSON.stringify(career)
 $('timeMode').onclick()
 assert.equal(state,'trials')
+assert.equal($('trialStyle').textContent,'GT Attack aero · Crown wheels')
 assert.equal(ghost,null)
 $('runTrial').onclick()
 assert.equal(bots.length,0)
+assert.equal(tune.speed,fleet[selected].speed)
+assert.equal(tune.grip,fleet[selected].grip)
+assert.equal(tune.drift,1)
+const renderCar=car
+let appearance
+car=(...args)=>{appearance=[args[6],args[8]]}
+draw()
+car=renderCar
+assert.deepEqual(appearance,[3,5])
 _held.set('w','w')
 for(let i=0;i<8000&&state==='playing';i++){
  const p=at(progress+30),delta=atan2(p.y-y,p.x-x)-a
@@ -482,6 +512,13 @@ const pb=ghost.ticks
 setupTrial(1);assert.equal(ghost,null)
 setupTrial(-1);assert.equal(ghost.ticks,pb)
 assert(Number.isFinite(ghostAt(57).x))
+assert.equal(ghostAt(57).kit,3)
+assert.equal(ghostAt(57).rim,5)
+delete ghost.kit
+delete ghost.rim
+assert.equal(ghostAt(57).kit,0)
+assert.equal(ghostAt(57).rim,0)
+setupTrial()
 assert.equal(ghostAt(pb+1),null)
 startRound();draw()
 count=0

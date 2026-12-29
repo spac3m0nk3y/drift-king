@@ -196,11 +196,12 @@ body:has(#wheels.show) #hud{display:none}
 <button id="podium">Race results</button>
 </div></section>
 <section id="trials" class="screen"><div>
-<b>TIME TRIAL　 /　 ONE LAP · STOCK</b>
+<b>TIME TRIAL　 /　 ONE LAP · STOCK PERFORMANCE</b>
 <h1 id="circuit"></h1>
 <p id="record"></p>
 <button id="prevTrack">◀ Track</button> <button id="nextTrack">Track ▶</button>
 <p><button id="trialCar"></button></p>
+<p id="trialStyle"></p>
 <div><select id="weather" aria-label="Race weather">
 <option value="clear">☀ Clear</option><option value="rain">☂ Rain</option><option value="snow">❄ Snow</option>
 </select>
@@ -946,7 +947,7 @@ function openWheels(){
   const c=$('rimArt'+i).getContext('2d')
   c.clearRect(0,0,144,144)
   c.save();c.translate(72,72);c.scale(11,11)
-  paintRim(i,selected,0,0,false,
+  paintRim(i,selected,0,0,
    (u,z,r,color)=>dot(c,color,u,-z,r),
    (color,...points)=>{c.fillStyle=color;c.beginPath();for(const [u,z] of points)c.lineTo(u,-z);c.closePath();c.fill()})
   c.restore()
@@ -1040,7 +1041,7 @@ $('mainMenu').onclick=()=>show('title')
 $('nextRace').onclick=$('race').onclick=()=>{_unlockSound();startRound()}
 choose(selected)
 // Share the same rim geometry between the shop thumbnails and projected wheels.
-function paintRim(index,id,phase,blur,spin,circle,polygon){
+function paintRim(index,id,phase,blur,circle,polygon){
  const design=rims[index],color=design.color??(id===1?'#f7ca79':'#e5edf4')
  const radius=index?4.9:4,dark='#101622'
  circle(0,0,tireRadius,dark)
@@ -1062,10 +1063,6 @@ function paintRim(index,id,phase,blur,spin,circle,polygon){
  }
  circle(0,0,1.25,color)
  circle(0,0,.63,index===5?'#c22c49':dark)
- if(spin){
-  const racing=spin.blur!==undefined
-  circle(...point(phase,racing?radius+.35:3),racing?1.1:.62,lime)
- }
 }
 function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  const ca=cos(angle),sa=sin(angle),up=Math.sqrt(1-vertical*vertical)
@@ -1140,7 +1137,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
    }
   }
   if(!outer&&axle>0)circle(0,0,tireRadius,dark,-s*half)
-  if(outer)paintRim(rimIndex,id,phase,blur,spin,circle,
+  if(outer)paintRim(rimIndex,id,phase,blur,circle,
    (color,...points)=>surface(color,...points.map(([u,z])=>vertex(u,z))))
  }
  const frontAxle=zcar?20:18
@@ -1252,14 +1249,22 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  deck(rear,top,t,roof,paint)
  deck(rear,top,t-.7,roof,'#ffffff22')
  if(kit===3){
-  for(const y of [-8,8]){
+  function endplate(y){
+   panel(-35,-26,21,26,shade,y)
+   panel(-35,-26,24,25,lime,y)
+   const edge=front>0?-26:-35
+   end(edge,y-.35,y+.35,21,26,shade)
+   end(edge,y-.35,y+.35,24,25,lime)
+  }
+  // Paint the far plate behind the supports and blade, then the near plate.
+  endplate(-side*17)
+  for(const y of [-8*side,8*side]){
    face(dark,[-29,y,11],[-25,y,11],[-29,y,24],[-31,y,24])
    panel(-31,-29,22,24,'#74829a',y)
   }
   deck(-34,-27,17,24,dark)
   end(front>0?-27:-34,-17,17,23,24,'#4f586d')
-  panel(-35,-26,21,26,shade,side*17)
-  panel(-35,-26,24,25,lime,side*17)
+  endplate(side*17)
  }else if(kit===2){
   for(const y of [-11,11])panel(-29,-25,11,18,shade,y)
   deck(-31,-25,14,18,paint)
@@ -1305,12 +1310,17 @@ $('openStats').onclick=()=>{
  $('stats').scrollTop=0
 }
 $('closeStats').onclick=()=>show('title')
+function playerStyle(){
+ return {kit:current().levels[2],rim:equipped(selected)}
+}
 function setupTrial(delta=0){
  course=(course+delta+9)%10+1
  ghost=trialRecord(course)
  $('circuit').textContent=circuits[course-1]
  $('record').textContent=ghost?'Best '+stamp(ghost.ticks)+' · '+fleet[ghost.id].name:'Finish a lap to set your ghost'
  $('trialCar').textContent=fleet[selected].name+' · Change car'
+ const {kit,rim}=playerStyle()
+ $('trialStyle').textContent=kitNames[kit]+' aero · '+rims[rim].name+' wheels'
  show('trials')
 }
 function enterTrials(){
@@ -1325,13 +1335,15 @@ function ghostAt(t){
  if(!ghost||t>ghost.ticks)return null
  const i=Math.floor(t/6)*3,f=t%6/6,s=ghost.samples
  const lerp=k=>s[i+k]+((s[i+k+3]??s[i+k])-s[i+k])*f
- return {x:lerp(0)/10,y:lerp(1)/10,a:lerp(2)/1000,id:ghost.id,paint:'#81faff',ghost:true}
+ return {x:lerp(0)/10,y:lerp(1)/10,a:lerp(2)/1000,id:ghost.id,paint:'#81faff',ghost:true,
+  kit:valid(ghost.kit,kitNames.length-1)?ghost.kit:0,
+  rim:valid(ghost.rim,rims.length-1)?ghost.rim:0}
 }
 function finishTrial(){
  const previous=ghost?.ticks,fast=damage<100&&(!previous||ticks<previous)
  let stored=false
  if(fast){
-  const candidate={ticks,id:selected,samples:replay}
+  const candidate={ticks,id:selected,samples:replay,...playerStyle()}
   saved.set(recordKey(),candidate)
   stored=saved.get(recordKey(),null)?.ticks===ticks
   if(stored)ghost=candidate
@@ -2106,7 +2118,7 @@ function draw(){
  const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit,speed:b.speed,wheels:b.wheels}))
  const rival=trial?ghostAt(ticks):null
  if(rival)racers.push({...rival,wheels:ghostWheels})
- racers.push({x,y,a,id:selected,...fleet[selected],player:true,wheels:playerWheels})
+ racers.push({x,y,a,id:selected,...fleet[selected],...playerStyle(),player:true,wheels:playerWheels})
  for(const p of racers)Object.assign(p,project(p))
  for(const p of racers.sort((a,b)=>a.sy-b.sy)){
   if(Math.abs(p.sx)>w/(2*zoom)+50||Math.abs(p.sy)>h/(2*zoom)+60)continue
@@ -2114,7 +2126,7 @@ function draw(){
   c.save();c.translate(p.sx,p.sy)
   if(p.ghost)c.globalAlpha=.52
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.player&&!trial?current().levels[2]:(p.kit??0),p.wheels,p.player?equipped(selected):0)
+  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.kit,p.wheels,p.rim??0)
   c.restore()
  }
  if(night)nightLights(c,racers,w,h,zoom,centerY)
