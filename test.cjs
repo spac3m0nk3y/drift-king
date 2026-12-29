@@ -16,6 +16,19 @@ for(const t of [0,.5,1,2,3,4]){
 }
 $('ignite').onclick()
 assert.equal(state,'title')
+assert.equal(nightChance(1),.1)
+assert.equal(nightChance(10),.9)
+for(let round=2;round<=10;round++)assert(nightChance(round)>nightChance(round-1))
+const schedule=structuredClone(career.conditions)
+assert.equal(schedule.length,10)
+for(let i=0;i<10;i++){
+ career.round=i+1
+ assert.deepEqual(stageConditions(),schedule[i])
+ assert(weatherOptions.includes(schedule[i].weather))
+}
+career=saved.get('championship')
+assert.deepEqual(career.conditions,schedule)
+console.log('Championship forecast, increasing night odds and save restoration passed')
 for(let vehicle=0;vehicle<3;vehicle++){
 career=freshCareer()
 show('title')
@@ -26,6 +39,8 @@ for(let i=0;i<vehicle;i++){_pressed.add('ArrowRight');frame()}
 assert.equal(selected,vehicle)
 _pressed.add('Enter');frame()
 assert.equal(state,'playing')
+assert.deepEqual({weather,night},stageConditions())
+assert.equal($('forecast').textContent,forecast())
 _held.clear()
 _held.set('w','w')
 function step(){update(STEP)}
@@ -144,6 +159,15 @@ startRound();place=2;endRound(false,{})
 assert(!career.champion);assert.equal(career.round,10)
 console.log('Economy, upgrades, repairs and title eligibility passed')
 career=freshCareer()
+for(const model of fleet)for(let engine=0;engine<=3;engine++){
+ const speed=model.speed+25*engine
+ for(let driver=0;driver<3;driver++){
+  for(let stage=2;stage<=10;stage++){
+   assert(cpuTopSpeed(stage,driver,speed)>cpuTopSpeed(stage-1,driver,speed))
+  }
+  assert(Math.abs(cpuTopSpeed(10,driver,speed)-speed*1.1)<1e-8)
+ }
+}
 const courses=new Set()
 for(let round=1;round<=10;round++){
  show('garage');buy(3)
@@ -151,6 +175,7 @@ for(let round=1;round<=10;round++){
  startRound()
  assert.equal(track,round)
  courses.add(N)
+ const peaks=[0,0,0]
  const driftSteps=[0,0,0],gripSteps=[0,0,0]
  assert(bots.every(b=>b.kit>=1&&b.kit<=3))
  assert(bots[0].kit>=bots[1].kit&&bots[1].kit>=bots[2].kit)
@@ -178,13 +203,16 @@ for(let round=1;round<=10;round++){
   if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
   update(STEP)
   for(const [id,b] of bots.entries()){
+   peaks[id]=Math.max(peaks[id],b.speed)
+   assert(b.speed<=b.topSpeed+1e-8)
    if(Math.abs(b.slip)>.19)driftSteps[id]++
    if(Math.abs(b.slip)<.02)gripSteps[id]++
    assert(Math.abs(b.lane)<=85)
   }
  }
  assert(driftSteps.every(n=>n>0)&&gripSteps.every(n=>n>0))
- console.log(track,N,place,damage,career.cash,current().levels)
+ console.log(track,place,damage,tune.speed,peaks)
+ if(round===10)assert(peaks.every(peak=>Math.abs(peak-tune.speed*1.1)<1e-8))
  assert(progress>=3*N)
  assert.equal(career.champion,round===10)
 }
@@ -323,15 +351,29 @@ function launchTest(remaining,input,release=false){
  for(let i=0;i<30;i++)update(STEP)
  return v
 }
+const savedSchedule=structuredClone(career.conditions)
+$('timeMode').onclick()
 $('nightToggle').onclick()
-assert(night&&saved.get('night',false))
+assert(trialConditions.night&&saved.get('night',false))
+$('weather').blur=noop
+for(const condition of ['rain','snow','clear']){
+ $('weather').value=condition
+ $('weather').onchange()
+ assert.equal(saved.get('weather'),condition)
+ launchTest(3,'w')
+ assert.equal(mapWeather,condition)
+ assert(night)
+ draw()
+}
 const ordinary=launchTest(3,'w')
 assert(!perfectLaunch&&!smoke.length)
 draw()
 assert.equal(beam.width,480)
 assert.equal(darkness.width,canvas.width)
 $('nightToggle').onclick()
-assert(!night&&!saved.get('night',true))
+assert(!trialConditions.night&&!saved.get('night',true))
+show('title')
+assert.deepEqual(career.conditions,savedSchedule)
 assert.equal(launchTest(.25+STEP,'ArrowUp'),ordinary)
 assert(!perfectLaunch)
 launchTest(.15,'w',true)
@@ -473,6 +515,17 @@ const previous={...stats}
 startRound()
 damage=0;place=1
 endRound(true,{})
+assert.equal(state,'finale')
+assert(!theme)
+$('finaleAudio').onclick()
+assert(theme.source.loop)
+draw()
+$('podium').onclick()
+assert(!theme&&!themeWanted)
+show('finale')
+assert(theme.source.loop)
+$('podium').onclick()
+_muted=true
 assert.equal(stats.titles,previous.titles+1)
 assert.equal(stats.races,previous.races+1)
 assert.equal(stats.finishes,previous.finishes+1)
@@ -483,4 +536,43 @@ assert.equal($('laps').innerHTML.split('<tr>').length,11)
 $('closeStats').onclick()
 assert.equal(state,'title')
 console.log('Player engine, shifting, tire slip and audio cleanup passed')
+career=freshCareer()
+choose(0)
+show('garage')
+$('openWheels').onclick()
+assert.equal(state,'wheels')
+const originalTune=tuning()
+$('rim5').onclick()
+draw()
+$('fitWheel').onclick()
+assert.equal(equipped(0),0)
+assert.equal(career.cash,0)
+career.cash=7000
+for(let i=1;i<=5;i++){
+ assert(rims[i].price>rims[i-1].price)
+ const balance=career.cash
+ $('rim'+i).onclick()
+ assert.equal(equipped(0),i-1)
+ $('fitWheel').onclick()
+ $('fitWheel').onclick()
+ assert.equal(career.cash,balance-rims[i].price)
+ assert.equal(equipped(0),i)
+ assert.deepEqual(tuning(),originalTune)
+}
+career=saved.get('championship')
+assert.equal(equipped(0),5)
+const remaining=career.cash
+$('wheelBack').onclick()
+choose(1)
+$('openWheels').onclick()
+assert.equal(equipped(1),0)
+$('rim3').onclick()
+$('fitWheel').onclick()
+assert.equal(equipped(1),3)
+assert.equal(equipped(0),5)
+$('rim0').onclick()
+$('fitWheel').onclick()
+assert.equal(equipped(1),0)
+assert.equal(career.cash,remaining)
+console.log('Wheel previews, prices, ownership, persistence and cosmetic tuning checks passed')
 `)
