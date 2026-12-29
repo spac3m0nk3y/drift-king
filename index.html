@@ -655,7 +655,11 @@ function driftTrail(p){
  smoke.push({x:p.x-22*cos(p.a),y:p.y-22*sin(p.a),life:1})
 }
 const tireRadius=6.3
-const newWheels=()=>({front:0,rear:0,blur:0})
+const newWheels=()=>({front:0,rear:0,blur:0,steer:0})
+function steerWheels(wheels,input,dt){
+ const target=.54*Math.max(-1,Math.min(1,input))
+ wheels.steer+=(target-wheels.steer)*(1-Math.exp(-dt*16))
+}
 let playerWheels,ghostWheels
 function rollWheels(wheels,speed,dt,handbrake=false){
  // The contact patch moves backward relative to the chassis.
@@ -711,6 +715,7 @@ function driveBot(b,dt){
  b.p+=dt*forward/(4.22*pathFactor)
  const angle=atan2(lateral,Math.max(180,forward))+b.slip
  b.yaw+=(angle-b.yaw)*(1-Math.exp(-dt*15))
+ steerWheels(b.wheels,turn+angle-b.yaw,dt)
  rollWheels(b.wheels,forward*cos(b.yaw)+lateral*sin(b.yaw),dt)
  const p=botPose(b)
  if(drift>.19&&b.speed>135)driftTrail(p)
@@ -786,6 +791,8 @@ function reset(){
 }
 function message(s){notice=s;flash=1}
 function update(dt){
+ const steer=+isHeld('right')-isHeld('left')
+ steerWheels(playerWheels,steer,dt)
  if(count>0){
   const gas=isHeld('up')
   if(!gas)launchReady=false
@@ -808,7 +815,7 @@ function update(dt){
   if(d<near){near=d;next=progress+j}
  }
  progress=next
- const off=near>119,hand=isHeld('action'),steer=+isHeld('right')-isHeld('left')
+ const off=near>119,hand=isHeld('action')
  const boosting=perfectLaunch&&clock<=boostDuration&&isHeld('up')&&!isHeld('down')&&!hand
  const power=tune.power*(boosting?1.75:1)
  v+=(isHeld('down')?(v>0?-580:-180):isHeld('up')?power:0)*dt
@@ -828,6 +835,8 @@ function update(dt){
   if(i+5<s.length){
    const angle=s[i+2]/1000
    const distance=((s[i+3]-s[i])*cos(angle)+(s[i+4]-s[i+1])*sin(angle))/10
+   const delta=s[i+5]/1000-angle
+   steerWheels(ghostWheels,Math.sign(distance)*atan2(sin(delta),cos(delta))/(6*dt*tune.turn),dt)
    rollWheels(ghostWheels,distance/(6*dt),dt)
   }
  }
@@ -1079,14 +1088,64 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  function end(x,y1,y2,z1,z2,color){
   face(color,[x,y1,z1],[x,y2,z1],[x,y2,z2],[x,y1,z2])
  }
- function disc(x,y,z,r,color){
-  const path=[]
-  for(let i=0;i<20;i++){
-   const t=i*PI/10
-   path.push([x+r*cos(t),y,z+r*sin(t)])
+ const flare=kit===3?3.2:kit===2?1.8:0
+ const sill=kit?1:2
+ function wheel(axle,s,pass='arch'){
+  // Clip in car coordinates before projection. The far tire must never
+  // extend above the hood, even when a wide kit moves it outboard.
+  const distance=pass==='below'?p=>sill-p[2]:p=>s*p[1]-(width+flare)
+  function surface(color,...vertices){
+   if(pass==='arch')return face(color,...vertices)
+   const outside=[]
+   let a=vertices.at(-1),da=distance(a)
+   for(const b of vertices){
+    const db=distance(b)
+    if((da>0)!==(db>0)){
+     const f=da/(da-db)
+     outside.push(a.map((v,i)=>v+f*(b[i]-v)))
+    }
+    if(db>0)outside.push(b)
+    a=b;da=db
+   }
+   if(outside.length>=3)face(color,...outside)
   }
-  face(color,...path)
+  const steer=axle>0?(spin?.steer??0):0
+  const cs=cos(steer),sn=sin(steer),half=2.45
+  // Keep the front sidewall just inside the arch at neutral steering.
+  // Otherwise the entire rim lies on the clipping plane and switches sides
+  // as the intro countersteer crosses zero.
+  const inset=axle>0?.7:0
+  const center=s*(width+flare-half-inset)
+  // Rotate the whole tire about its kingpin, then project the rim and tread.
+  function vertex(u,z,lateral=s*half){
+   return [axle+u*cs-lateral*sn,center+u*sn+lateral*cs,5+z]
+  }
+  function circle(u,z,r,color,lateral=s*half){
+   const path=[]
+   for(let i=0;i<20;i++){
+    const t=i*PI/10
+    path.push(vertex(u+r*cos(t),z+r*sin(t),lateral))
+   }
+   surface(color,...path)
+  }
+  const phase=spin?(axle<0?spin.rear:spin.front):0
+  const blur=axle<0&&spin?.locked?0:spin?.blur??0
+  const outer=s*cos(angle+steer)>0
+  if(axle>0){
+   const tread=(i,d)=>vertex(tireRadius*cos(i*PI/10),tireRadius*sin(i*PI/10),d)
+   for(let i=0;i<20;i++){
+    const mid=(i+.5)*PI/10
+    if(cos(mid)*sin(angle+steer)*up+sin(mid)*vertical<=0)continue
+    surface(i%2?'#242937':'#181e2b',tread(i,-half),tread(i,half),tread(i+1,half),tread(i+1,-half))
+   }
+  }
+  if(!outer&&axle>0)circle(0,0,tireRadius,dark,-s*half)
+  if(outer)paintRim(rimIndex,id,phase,blur,spin,circle,
+   (color,...points)=>surface(color,...points.map(([u,z])=>vertex(u,z))))
  }
+ const frontAxle=zcar?20:18
+ // Draw the tires behind the body first for the silhouette below the bumpers.
+ for(const s of [-side,side])wheel(frontAxle,s,'below')
  // Sills, belt line, bumpers and inset lights.
  panel(tail,nose,2,11,shade)
  panel(tail,nose,2,panda?7:3,dark)
@@ -1106,7 +1165,6 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  }
  end(endX,-3,3,4,6,'#ecead6')
  // Molded skirts and a deeper bumper, then flared arches and a splitter.
- const flare=kit===3?3.2:kit===2?1.8:0
  if(kit){
   const y=side*(width+flare)
   panel(tail,nose,1,5,shade,y)
@@ -1138,15 +1196,24 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
    }
   }
  }
- for(const x of [-18,zcar?20:18]){
-  const y=(width+flare)*side
-  const phase=spin?(x<0?spin.rear:spin.front):0
-  const blur=x<0&&spin?.locked?0:spin?.blur??0
-  paintRim(rimIndex,id,phase,blur,spin,
-   (u,z,r,color)=>disc(x+u,y,5+z,r,color),
-   (color,...points)=>face(color,...points.map(([u,z])=>[x+u,y,5+z])))
-
+ // Project each wheel opening onto the visible fender. The body covers the
+ // inboard part of the wheel everywhere except inside this arch.
+ for(const axle of [-18,frontAxle]){
+  const y=side*(width+flare),radius=kit>=2?6:6.55
+  c.save()
+  c.beginPath()
+  c.moveTo(...point([axle-radius,y,-7]))
+  for(let j=0;j<=16;j++){
+   const arc=PI*(1-j/16)
+   c.lineTo(...point([axle+radius*cos(arc),y,4.3+radius*sin(arc)]))
+  }
+  c.lineTo(...point([axle+radius,y,-7]))
+  c.closePath();c.clip()
+  panel(axle-radius,axle+radius,sill,11,'#080c16',y)
+  wheel(axle,side)
+  c.restore()
  }
+ if(spin?.steer)wheel(frontAxle,side,'outboard')
  function deck(l,r,w,z,color){
   face(color,[l,-w,z],[l,w,z],[r,w,z],[r,-w,z])
  }
@@ -1167,12 +1234,21 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0){
  }
  const back=zcar?-27:-25,hood=zcar?8:15,rear=panda?-15:-12,top=zcar?-2:4
  const w=width-1,t=w-2
- const roofX=front>0?top:rear,baseX=front>0?hood:back
- face(glass,[baseX,-w,11],[baseX,w,11],[roofX,t,roof],[roofX,-t,roof])
- face('#53819e',[baseX,-w,11],[baseX,-w*.4,11],[roofX,0,roof],[roofX,-t*.7,roof])
- face(shade,[back,side*w,11],[hood,side*w,11],[top,side*t,roof],[rear,side*t,roof])
- face(dark,[back+3,side*w,12],[hood-2,side*w,12],[top-.5,side*t,roof-1],[rear+1,side*t,roof-1])
- face(glass,[-6,side*w,12],[hood-3,side*w,12],[top-1,side*t,roof-1],[-6,side*t,roof-1])
+ // Test each sloped pane against the camera independently. Its projected
+ // area reaches zero at the silhouette, not at the side-on view.
+ for(const direction of [-1,1]){
+  const baseX=direction>0?hood:back,roofX=direction>0?top:rear
+  if(direction*sa*up*(roof-11)+vertical*Math.abs(baseX-roofX)<=0)continue
+  face(glass,[baseX,-w,11],[baseX,w,11],[roofX,t,roof],[roofX,-t,roof])
+  face('#53819e',[baseX,-w,11],[baseX,-w*.4,11],[roofX,0,roof],[roofX,-t*.7,roof])
+ }
+ for(const s of [-1,1]){
+  if(s*ca*up*(roof-11)+vertical*(w-t)<=0)continue
+  const edge=(u,z)=>[u,s*(w-(w-t)*(z-11)/(roof-11)),z]
+  face(shade,edge(back,11),edge(hood,11),edge(top,roof),edge(rear,roof))
+  face(dark,edge(back+3,12),edge(hood-2,12),edge(top-.5,roof-1),edge(rear+1,roof-1))
+  face(glass,edge(-6,12),edge(hood-3,12),edge(top-1,roof-1),edge(-6,roof-1))
+ }
  deck(rear,top,t,roof,paint)
  deck(rear,top,t-.7,roof,'#ffffff22')
  if(kit===3){
@@ -1475,7 +1551,7 @@ $('ignite').onclick=ignite
 function driftPose(t){
  const phase=1.55*t
  return {x:7*sin(phase),y:9+2.5*cos(phase),angle:.64+.34*sin(phase+.85),
-  rear:-23*t-2*sin(phase),front:-8*t}
+  rear:-23*t-2*sin(phase),front:-8*t,steer:-.42*sin(phase+.85)}
 }
 function tirePoint(t,age,side){
  const p=driftPose(t-age),offset=side*(selected===2?16.2:15.2)

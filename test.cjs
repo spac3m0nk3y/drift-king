@@ -7,6 +7,66 @@ const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.s
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
+// Both windshields remain visible across either side-on view.
+function glassCount(angle,id,vertical=tilt){
+ let panes=0
+ const drawing=new Proxy({fill(){if(this.fillStyle==='#53819e')panes++}},{get:(o,k)=>o[k]??noop})
+ car(drawing,angle,id,fleet[id].paint,fleet[id].shade,vertical)
+ return panes
+}
+for(let id=0;id<3;id++){
+ for(const angle of [0,PI]){
+  assert.equal(glassCount(angle-.001,id),2)
+  assert.equal(glassCount(angle+.001,id),2)
+ }
+ assert.equal(glassCount(PI/2,id,.24),1)
+ assert.equal(glassCount(-PI/2,id,.24),1)
+}
+// Sweep the title animation. The underbody pass must never put a tire
+// vertex above the projected sill at the far edge of the front axle.
+for(let id=0;id<3;id++)for(const kit of [0,1,2,3])for(let frame=0;frame<=26;frame++){
+ const angle=.56+frame*.01,vertical=.38
+ const axle=id===1?20:18,span=(id===2?13:12)+[0,0,1.8,3.2][kit]
+ const upper=((axle-tireRadius)*sin(angle)-span*cos(angle))*vertical-(kit?1:2)*Math.sqrt(1-vertical**2)
+ let highest=Infinity,pathTop=Infinity,body=false
+ const drawing=new Proxy({
+  beginPath(){pathTop=Infinity},
+  lineTo(u,z){pathTop=Math.min(pathTop,z)},
+  fill(){if(this.fillStyle===fleet[id].shade)body=true; if(!body)highest=Math.min(highest,pathTop)}
+ },{get:(o,k)=>o[k]??noop})
+ car(drawing,angle,id,fleet[id].paint,fleet[id].shade,vertical,kit)
+ assert(Number.isFinite(highest)&&highest>=upper-1e-8)
+}
+// Around both steering reversals in the music intro, no tire face should
+// be repainted outside the arch between the last clip and the hood.
+function introOverhang(t,id){
+ let restored=0,overhang=0
+ const drawing=new Proxy({
+  restore(){restored++},
+  fill(){
+   if(restored!==2)return
+   if(this.fillStyle===fleet[id].paint)restored++
+   else overhang++
+  }
+ },{get:(o,k)=>o[k]??noop})
+ const pose=driftPose(t)
+ car(drawing,pose.angle,id,fleet[id].paint,fleet[id].shade,.36,3,pose,5)
+ return overhang
+}
+for(let id=0;id<3;id++)for(const phase of [PI,2*PI]){
+ for(let frame=-3;frame<=3;frame++)
+  assert.equal(introOverhang((phase-.85)/1.55+frame/60,id),0)
+ assert(introOverhang((phase+PI/2-.85)/1.55,id)>0)
+}
+// Both visible wheels must be clipped to the body openings at full lock.
+for(const kit of [0,1,2,3])for(const steer of [-.54,.54]){
+ let clips=0,depth=0
+ const drawing=new Proxy({save(){depth++},restore(){depth--},clip(){assert(depth>0);clips++}},
+  {get:(o,k)=>o[k]??noop})
+ car(drawing,steer>0?.8:2.4,0,fleet[0].paint,fleet[0].shade,tilt,kit,{...newWheels(),steer},5)
+ assert.equal(clips,2)
+ assert.equal(depth,0)
+}
 assert.equal(NAME,'marathon-drift')
 storage.set(legacyPrefix+'compat','42')
 assert.equal(saved.get('compat'),42)
@@ -50,6 +110,7 @@ _held.clear()
 _held.set('w','w')
 function step(){update(STEP)}
 assert.equal(playerWheels.front,0)
+assert.equal(playerWheels.steer,0)
 for(let i=0;i<540;i++)step()
 assert(playerWheels.front<0&&playerWheels.front===playerWheels.rear)
 assert(bots.every(b=>b.wheels.front<0))
@@ -57,6 +118,7 @@ const beforeSlide=playerWheels.rear
 assert(v>200)
 _held.set('d','d');_held.set('Space','Space')
 for(let i=0;i<45;i++)step()
+assert(playerWheels.steer>.5)
 assert.equal(playerWheels.rear,beforeSlide)
 assert(playerWheels.front<beforeSlide)
 assert(combo>0)
@@ -65,6 +127,7 @@ _held.clear()
 for(let i=0;i<70;i++)step()
 assert(score>0)
 assert.equal(slide,0)
+assert(Math.abs(playerWheels.steer)<.001)
 draw()
 startRound()
 _held.set('w','w')
@@ -308,6 +371,7 @@ $('steer').onpointerdown(finger(1,75,22))
 assert(isHeld('up')&&!isHeld('left'))
 $('steer').onpointermove(finger(1,24,22))
 assert(isHeld('up')&&isHeld('left')&&isHeld('action'))
+update(STEP);assert(playerWheels.steer<0)
 $('steer').onpointermove(finger(1,130,75))
 assert(isHeld('right')&&!isHeld('up')&&!isHeld('left'))
 $('steer').onpointermove(finger(1,75,130))
