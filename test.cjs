@@ -7,6 +7,11 @@ const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.s
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
+assert.equal(NAME,'marathon-drift')
+storage.set(legacyPrefix+'compat','42')
+assert.equal(saved.get('compat'),42)
+saved.set('compat',73)
+assert.equal(saved.get('compat'),73)
 assert.equal(state,'intro')
 for(const t of [0,.5,1,2,3,4]){
  const p=driftPose(t),next=driftPose(t+.01)
@@ -220,7 +225,7 @@ assert.equal(courses.size,10)
 assert.equal(state,'finale')
 draw();$('podium').onclick()
 assert.equal(state,'won')
-assert.equal($('over-title').textContent,'DRIFT KING')
+assert.equal($('over-title').textContent,'MARATHON DRIFT')
 career=freshCareer()
 show('title')
 $('openGarage').onclick()

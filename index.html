@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drift King</title>
-<meta name="description" content="Race ten circuits for the Drift King title or chase your ghost in Time Trial.">
+<title>Marathon Drift</title>
+<meta name="description" content="Race ten circuits for the Marathon Drift title or chase your ghost in Time Trial.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
   canvas { display: block; }
@@ -22,7 +22,7 @@
 :root{--lime:#daff36}
 #title{justify-items:start;background:linear-gradient(90deg,#0b1020 0%,#101326ef 28%,transparent 69%)}
 #title>div{margin-left:7vw;background:none;border:none;text-align:left;padding:0;color:white}
-#title h1{font:italic 1000 min(16vw,23vh)/.79 Arial,sans-serif;letter-spacing:-.085em;color:white;transform:skew(-5deg);margin:5vh 0;text-shadow:0 .045em #11152a}
+#title h1{font:italic 1000 min(9.6vw,21vh)/.86 Arial,sans-serif;letter-spacing:-.085em;color:white;transform:skew(-5deg);margin:5vh 0;text-shadow:0 .045em #11152a}
 b{color:var(--lime)}
 #title p{font:bold clamp(11px,1.35vw,18px) monospace;letter-spacing:.08em}
 #title button{cursor:pointer;border:0;display:inline-block;background:var(--lime);color:#101323;padding:15px 28px;transform:skew(-9deg);margin:3vh 0;font:bold 18px monospace}
@@ -83,7 +83,7 @@ body:has(#garage.show) #hud{display:none}
  #touch button[aria-pressed=true],#touch button:active{background:white!important;color:#12152a!important;transform:scale(.94)}
  #tools{position:absolute;top:42px;right:8px;display:flex;gap:5px}
  #hud{inset:4px 6px auto;font-size:clamp(10px,3vw,14px);padding:7px}
- #title h1{font-size:min(19vw,20vh)}
+ #title h1{font-size:min(15vw,18vh)}
  #title button{padding:12px 22px}
  #title p{font-size:clamp(10px,2.7vw,13px)}
  #garage.show,#over.show{overflow-y:auto;pointer-events:auto;align-content:safe center}
@@ -107,6 +107,8 @@ body:has(.cinematic.show,#trials.show,#timed.show) #hud{display:none}
 .cinematic.screen>div{background:none;border:none;padding:0;width:100%;height:86%;display:flex;align-items:center;flex-direction:column}
 .cinematic.screen h1{font:italic 1000 min(14vw,19vh)/1 Arial,sans-serif;color:white;letter-spacing:-.08em;text-shadow:0 .055em #ff335d;animation:arrival .8s ease-out}
 .cinematic em{color:var(--lime)}
+#intro h1{font-size:min(10.5vw,17vh)}
+#over #over-title{font-size:min(7vw,60px)}
 #intro b{max-width:55%}
 .cinematic b{letter-spacing:.15em;font-size:clamp(10px,2vw,16px)}
 @keyframes arrival{from{transform:translateX(-60vw) skew(-20deg);opacity:0}}
@@ -182,12 +184,12 @@ body:has(#wheels.show) #hud{display:none}
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
 <section id="intro" class="screen show cinematic"><div>
 <b>///　NIGHT RUN　 /　 01</b>
-<h1>DRIFT <em>KING</em></h1>
+<h1>MARATHON <em>DRIFT</em></h1>
 <button id="introAudio" style="position:absolute;right:8px;top:4px;font-size:12px;padding:8px">Enable sound</button>
 <button id="ignite">START ENGINE</button>
 </div></section>
 <section id="finale" class="screen cinematic"><div>
-<b>DRIFT KING　 /　 10 OF 10</b>
+<b>MARATHON DRIFT　 /　 10 OF 10</b>
 <h1>CHAMPION</h1>
 <button id="finaleAudio">Mute</button>
 <p id="victory"></p>
@@ -212,7 +214,7 @@ body:has(#wheels.show) #hud{display:none}
 </div></section>
 <div id="title" class="screen"><div>
 <p><b>/// 10 RACES</b>　CHAMPIONSHIP　 /　 3 LAPS</p>
-<h1>DRIFT<br><b>KING</b></h1>
+<h1>MARATHON<br><b>DRIFT</b></h1>
 <p>BUILD YOUR CAR. WIN THE TITLE.</p>
 <button id="openGarage"><span class="desktop">SPACE　 /　 </span>GARAGE</button> <button id="timeMode">TIME TRIAL</button>
 <button id="openStats">CAREER STATS</button>
@@ -288,7 +290,9 @@ body:has(#wheels.show) #hud{display:none}
 
 <script type="module">
 
-const NAME = 'drift-king';
+const NAME = 'marathon-drift';
+// Read pre-rename records until each one is saved under the new name.
+const legacyPrefix = 'omarchy-game:drift-king:';
 const PALETTE = themed({
   mode: 'dark',
   background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
@@ -319,9 +323,9 @@ for (const [key, value] of Object.entries(PALETTE)) document.documentElement.sty
 
 // Saved data. Storage can fail or hold junk; the game must still run.
 const saved = {
-  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`) ?? localStorage.getItem(legacyPrefix + key)); return v ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
-  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); localStorage.removeItem(legacyPrefix + key); } catch {} },
 };
 
 // Seeded randomness, so #seed=1 plays the same round on every run.
@@ -845,7 +849,7 @@ function update(dt){
  if(trial)recordFrame()
  if(progress>=(trial?1:3)*N){
   score+=Math.round(combo);combo=0
-  endRound(place===1,{title:place===1?(track===10?'DRIFT KING':'RACE WON'):'FINISH',detail:'P'+place+' / 4　 ·　 '+clock.toFixed(2)+' s　 ·　 '+formatScore(score)+' drift points'})
+  endRound(place===1,{title:place===1?(track===10?'MARATHON DRIFT':'RACE WON'):'FINISH',detail:'P'+place+' / 4　 ·　 '+clock.toFixed(2)+' s　 ·　 '+formatScore(score)+' drift points'})
  }
 }
 // Orthographic projection. Local axes are forward, right and height.
@@ -975,7 +979,7 @@ function garage(){
  $('forecast').textContent=forecast()
  $('wallet').textContent=money(career.cash)
  $('receipt').textContent=needsRepair()?'Repair this car before upgrading or racing':'Select a package to buy the next level'
- $('goal').textContent=career.champion?'DRIFT KING  /  Championship won':career.round===10?'Win this race to become Drift King':'Finish to advance • Win race 10 for the title'
+ $('goal').textContent=career.champion?'MARATHON DRIFT  /  Championship won':career.round===10?'Win this race to claim the title':'Finish to advance • Win race 10 for the title'
  $('repair').textContent='R   Repair · '+car.damage+'% damage   /   '+money(repair)
  $('repair').disabled=!repair||repair>career.cash
  $('race').disabled=needsRepair()

@@ -1,4 +1,4 @@
-name: Deploy Drift King to GitHub Pages
+name: Deploy Marathon Drift to GitHub Pages
 
 on:
   push:
