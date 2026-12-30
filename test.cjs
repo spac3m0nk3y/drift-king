@@ -694,4 +694,131 @@ $('fitWheel').onclick()
 assert.equal(equipped(1),0)
 assert.equal(career.cash,remaining)
 console.log('Wheel previews, prices, ownership, persistence and cosmetic tuning checks passed')
+show('title')
+const beforeGym=JSON.stringify(career),beforeGymStats=JSON.stringify(stats)
+$('gymMode').onclick()
+assert.equal(state,'gymMenu')
+$('gymStart').onclick()
+assert.equal(gates.length,20)
+assert(gates[0].pos*4>1800)
+assert(eightRadius<turnRadius)
+for(const i of [9,13]){
+ assert.equal(gates[i].x,gates[5].x)
+ assert.equal(gates[i].y,gates[5].y)
+}
+assert.equal($('gymHeading').textContent,'GYMKHANA GRID')
+for(const [i,p] of route.entries()){
+ const loop=driftZones.find(z=>z.direction&&i>=gates[z.entry-1].pos&&i<=gates[z.exit-1].pos)
+ const opposite=route[loop?gates[loop.entry-1].pos+gates[loop.exit-1].pos-i:N-1-i]
+ assert(Math.abs(p.x+opposite.x-2*gridAxis)<1e-6)
+ assert(Math.abs(p.y-opposite.y)<1e-6)
+}
+for(const cone of cones){
+ assert(cones.some(other=>Math.abs(cone.x+other.x-2*gridAxis)<1e-6&&Math.abs(cone.y-other.y)<1e-6))
+}
+for(let i=0;i<19;i++)assert.equal(gates[i].drift,gates[18-i].drift)
+assert.equal(bots.length,0)
+assert(!trial&&gym)
+draw()
+retryGate()
+assert.equal(progress,0)
+const targetCone=cones[0]
+progress=gates[0].pos
+x=targetCone.x-12*cos(targetCone.a);y=targetCone.y-12*sin(targetCone.a)
+a=heading=targetCone.a;v=360
+const impactPose=[x,y,a,v,progress]
+gymStep(x-cos(a)*v*STEP,y-sin(a)*v*STEP,STEP)
+assert.deepEqual([x,y,a,v,progress],impactPose)
+gymStep(x,y,STEP)
+assert(targetCone.z>0&&targetCone.pitch>0)
+assert(hypot(targetCone.x-targetCone.homeX,targetCone.y-targetCone.homeY)>0)
+draw()
+for(let i=0;i<480;i++)tumble(targetCone,STEP)
+assert(targetCone.rest&&targetCone.z===0)
+assert(Math.abs(cos(targetCone.pitch))<.02)
+assert.equal(coneHits,1)
+assert.equal(adjustedTime(),clock+2)
+assert.equal(gateIndex,0)
+function crossGymGate(i,drifting){
+ const g=gates[i]
+ x=g.x+cos(g.a);y=g.y+sin(g.a)
+ slide=drifting?1:0
+ gymStep(g.x-cos(g.a),g.y-sin(g.a),STEP)
+}
+crossGymGate(0,false)
+assert.equal(gateIndex,1)
+const atEntryScore=score
+crossGymGate(1,true)
+assert.equal(gateIndex,2)
+crossGymGate(2,true)
+assert.equal(gateIndex,0)
+assert.equal(notice,'RETRY FROM GATE 1')
+assert.equal(score,atEntryScore)
+assert.equal(x,gates[2].x+cos(gates[2].a))
+assert.equal(v,360)
+x=2700;y=2200
+gymStep(x,y,STEP)
+assert.equal(x,2700)
+assert.equal(y,2200)
+assert.equal(gateIndex,0)
+progress=0
+crossGymGate(0,false)
+const zone=activeZone()
+function traceArc(start,rate,frames){
+ for(let i=0;i<frames;i++){
+  const angle=start+i*rate,px=zone.x+turnRadius*cos(angle),py=turnY-turnRadius*sin(angle)
+  x=zone.x+turnRadius*cos(angle+rate);y=turnY-turnRadius*sin(angle+rate)
+  updateHold(zone,px,py,STEP)
+ }
+}
+slide=1
+traceArc(2,-.01,140)
+assert.equal(holdProgress(),0)
+traceArc(0,.001,140)
+assert(holdProgress()<1)
+slide=0;traceArc(.2,.01,72)
+assert.equal(holdProgress(),0)
+slide=1;traceArc(0,.01,40)
+const partialHold=holdProgress()
+assert(partialHold>0&&partialHold<1)
+slide=0;traceArc(.4,.01,48)
+assert.equal(holdProgress(),partialHold)
+slide=1;traceArc(.88,.01,40)
+assert.equal(holdProgress(),1)
+crossGymGate(1,true)
+crossGymGate(2,false)
+assert.equal(gateIndex,3)
+for(const loop of driftZones.filter(z=>z.direction)){
+ repeatZone(loop)
+ for(let i=gateIndex;i<loop.exit;i++)crossGymGate(i,false)
+ assert.equal(gateIndex,loop.entry-1)
+ crossGymGate(loop.entry-1,false)
+ assert.equal(activeZone(),loop)
+ assert.equal(holdProgress(),0)
+}
+assert(gymRating(400,16)>gymRating(200,16))
+assert(gymRating(400,16)>gymRating(400,18))
+for(let id=0;id<3;id++){
+ selected=id;startRound();_held.clear()
+ assert(cones.every(c=>!c.down&&c.x===c.homeX&&c.y===c.homeY)&&coneHits===0&&gateIndex===0)
+ _held.set('w','w')
+ for(let i=0;i<4800&&state==='playing';i++){
+  const p=at(progress+62),delta=atan2(p.y-y,p.x-x)-a
+  _held.delete('turn')
+  if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
+  if(driftZones.some(z=>progress>=gates[z.entry-1].pos-20&&progress<gates[z.exit-1].pos-8))_held.set('brake','Space')
+  else _held.delete('brake')
+  update(STEP)
+ }
+ assert.equal(state,'gymMenu')
+ assert.equal(gateIndex,20)
+ assert.equal(coneHits,0)
+ assert(clock<30&&score>0)
+ assert(gymBest().points>=gymRating(score,clock))
+ console.log(fleet[id].name,'Gymkhana Grid clean time',clock.toFixed(3),'drift',score)
+}
+$('gymExit').onclick()
+assert(!gym&&!trial)
+assert.equal(JSON.stringify(career),beforeGym)
+assert.equal(JSON.stringify(stats),beforeGymStats)
 `)

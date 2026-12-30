@@ -174,6 +174,24 @@ body:has(#wheels.show) #hud{display:none}
  #wheels canvas{width:min(17vw,10vh)}
  #wheels button{font-size:clamp(11px,3vw,16px)}
 }
+#title #gymMode{background:#ff8a37;color:#101323}
+body:has(#gymMenu.show) #hud{display:none}
+#gymMenu{pointer-events:auto;overflow:auto;align-items:safe center}
+#gymMenu>div{width:min(82vw,520px);background:#101526f7;color:white;padding:3vh 4vw;border-top:4px solid #ff8a37}
+#gymMenu h1{font:italic 900 min(8vw,8vh) Arial;margin:1vh 0;letter-spacing:-.04em;color:white}
+#gridPreview{height:min(22vh,42vw);margin:auto}
+#gridPreview[hidden]{display:none}
+@media(min-aspect-ratio:3/2) and (max-height:600px){
+ #gymMenu>div{width:86vw;padding:2vh 3vw}
+ #gymMenu h1{font-size:7vh}
+ #gridPreview{float:left;height:30vh;margin:2vh 2vw 0 0}
+}
+#gymMenu p{font:clamp(12px,2vh,17px)/1.4 monospace;margin:1.3vh 0}
+#gymMenu #gymResult{color:#ffb371}
+#gymMenu #gymPB{color:var(--lime)}
+#gymMenu button{padding:10px 14px;margin:4px;background:#29314b;color:white;cursor:pointer;border:0;font:bold clamp(12px,2vh,17px) monospace}
+#gymMenu #gymStart{background:var(--lime);color:#101323}
+@media(max-width:520px){#title #gymMode{padding:12px 8px;margin:4px 0}}
 </style></head><body>
 <canvas id="road"></canvas>
 <div id="touch" hidden>
@@ -194,6 +212,15 @@ body:has(#wheels.show) #hud{display:none}
 <button id="finaleAudio">Mute</button>
 <p id="victory"></p>
 <button id="podium">Race results</button>
+</div></section>
+<section id="gymMenu" class="screen"><div>
+<b>/// PARKING LOT　 ·　 20 GATES</b>
+<h1 id="gymHeading"></h1>
+<canvas id="gridPreview" width="560" height="360" aria-label="Mirrored hairpins with a central figure eight. Drift left then right around the two center islands."></canvas>
+<p id="gymDetails"></p><p id="gymRules"></p>
+<p id="gymResult"></p><p id="gymPB"></p>
+<button id="gymCar"></button><br>
+<button id="gymStart"></button> <button id="gymExit">Main menu</button>
 </div></section>
 <section id="trials" class="screen"><div>
 <b>TIME TRIAL　 /　 ONE LAP · STOCK PERFORMANCE</b>
@@ -218,6 +245,7 @@ body:has(#wheels.show) #hud{display:none}
 <h1>MARATHON<br><b>DRIFT</b></h1>
 <p>BUILD YOUR CAR. WIN THE TITLE.</p>
 <button id="openGarage"><span class="desktop">SPACE　 /　 </span>GARAGE</button> <button id="timeMode">TIME TRIAL</button>
+<button id="gymMode">GYMKHANA GRID</button>
 <button id="openStats">CAREER STATS</button>
 <span id="version">v1.0.0</span>
 <button id="audioToggle">Sound on</button>
@@ -491,8 +519,10 @@ function dot(c,color,x,y,r){
  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*PI);c.fill()
 }
 function at(p,lane=0){
- const i=(p%N+N)%N,b=route[Math.floor(i)],e=route[(Math.floor(i)+1)%N],f=i%1
- const a=atan2(e.y-b.y,e.x-b.x)
+ const i=track===0?Math.max(0,Math.min(N-1,p)):(p%N+N)%N
+ const index=track===0?Math.min(N-2,Math.floor(i)):Math.floor(i)
+ const b=route[index],e=route[(index+1)%N],f=i-index
+ const a=(f===1?e.a:b.a)??atan2(e.y-b.y,e.x-b.x)
  return {x:b.x+(e.x-b.x)*f-sin(a)*lane,y:b.y+(e.y-b.y)*f+cos(a)*lane,a}
 }
 const weatherOptions=['clear','rain','snow']
@@ -505,25 +535,375 @@ $('weather').onchange=()=>{
  saved.set('weather',trialConditions.weather)
  $('weather').blur()
 }
+// Gymkhana Grid uses its own course, timing and records. No career damage or rewards.
+let gym=false,gateIndex=0,coneHits=0,sectorDrift=0
+const cones=[],gates=[]
+// Two mirrored hairpins feed a transverse lane across the launch straights.
+const gridAxis=1600,turnRadius=255,turnY=540,crossY=1310,straightX=1120,startY=2400
+const eightRadius=165,crossover=[6,10,14]
+const gymKey='gymkhana-grid-eight-v1'
+const driftZones=[
+ {entry:1,exit:3,x:straightX-turnRadius,y:turnY},
+ {entry:6,exit:10,x:gridAxis,y:crossY-eightRadius,direction:1},
+ {entry:10,exit:14,x:gridAxis,y:crossY+eightRadius,direction:-1},
+ {entry:17,exit:19,x:2*gridAxis-straightX+turnRadius,y:turnY}
+]
+function buildGrid(indices){
+ function section(length,point){
+  indices.push(route.length)
+  const steps=Math.ceil(length/4)
+  for(let i=0;i<steps;i++)route.push(point(i/steps))
+ }
+ const left=straightX-2*turnRadius,bend=300
+ section(startY-turnY,t=>({x:straightX,y:startY-(startY-turnY)*t}))
+ for(let part=0;part<2;part++)section(PI*turnRadius/2,t=>{
+  const angle=(part+t)*PI/2
+  return {x:straightX-turnRadius+turnRadius*cos(angle),y:turnY-turnRadius*sin(angle)}
+ })
+ section(crossY-bend-turnY,t=>({x:left,y:turnY+(crossY-bend-turnY)*t}))
+ section(PI*bend/2,t=>({x:left+bend*(1-cos(t*PI/2)),y:crossY-bend+bend*sin(t*PI/2)}))
+ section(gridAxis-left-bend,t=>({x:left+bend+(gridAxis-left-bend)*t,y:crossY}))
+ const outbound=route.length,returnIndices=indices.slice().reverse()
+ // Both loops share one eastbound tangent. Quarter gates enforce the full
+ // path around each island, with a change of steering at the crossover.
+ for(const direction of [1,-1]){
+  for(let quarter=0;quarter<4;quarter++)section(PI*eightRadius/2,t=>{
+   const angle=(quarter+t)*PI/2
+   return {x:gridAxis+eightRadius*sin(angle),y:crossY-direction*eightRadius*(1-cos(angle))}
+  })
+ }
+ indices.push(route.length)
+ route.push({x:gridAxis,y:crossY})
+ for(let i=outbound-1;i>=0;i--)route.push({x:2*gridAxis-route[i].x,y:route[i].y})
+ for(const i of returnIndices)indices.push(route.length-1-i)
+ // Use one shared gate line for the three passes through the crossover.
+ route.forEach((p,i)=>{
+  const prev=route[i-1]??p,next=route[i+1]??p
+  p.a=atan2(next.y-prev.y,next.x-prev.x)
+ })
+ for(const gate of crossover)route[indices[gate]].a=0
+}
+function gymBest(){
+ const pb=saved.get(gymKey,null)
+ return pb&&valid(pb.id,fleet.length-1)&&Number.isFinite(pb.adjusted)&&Number.isFinite(pb.points)?pb:null
+}
+const adjustedTime=()=>clock+2*coneHits
+const gymRating=(drift,seconds)=>Math.round((2000+drift)*40/seconds)
+function buildArena(c,indices){
+ cones.length=gates.length=0
+ for(let n=1;n<indices.length;n++){
+  const pos=indices[n]
+  gates.push({...at(pos),pos,drift:driftZones.some(z=>n>=z.entry&&n<=z.exit)})
+  if(!crossover.slice(1).includes(n))for(const side of [-1,1])cones.push({...at(pos,side*93),gate:n})
+ }
+ for(const side of [-1,1])cones.push({...at(0,side*93),gate:-1})
+ // Parking bays, drive aisles and faded pavement markings, with no track walls.
+ rect(c,'#414651',0,0,map.width,map.height)
+ for(let row=0;row<7;row++){
+  const y=100+row*370
+  for(let col=0;col<4;col++){
+   const x=155+col*770
+   rect(c,'#cdd9da55',x,y,580,3)
+   for(let i=0;i<=10;i++)rect(c,'#cdd9da55',x+i*58,y-95,3,193)
+   c.fillStyle='#ffffff32';c.font='bold 38px monospace'
+   c.fillText(String.fromCharCode(65+row)+(col+1),x+600,y+20)
+  }
+ }
+ for(let i=0;i<35000;i++)rect(c,i%2?'#ffffff0d':'#10102020',random()*3200,random()*2500,4,2)
+ for(const zone of driftZones){
+  const {x:cx,y:cy,direction}=zone,r=direction?eightRadius:turnRadius
+  const half=direction?93:127,size=direction?54:104
+  dot(c,'#192537',cx,cy,size)
+  dot(c,'#44db94',cx,cy,size*.94)
+  dot(c,'#203d43',cx,cy,size*.8)
+  for(const [radius,width,color] of [[r,half*2,'#9f54f459'],[r-half,5,'#cc90ff'],[r+half,5,'#cc90ff']]){
+   c.beginPath();c.arc(cx,cy,radius,direction?0:PI,2*PI)
+   c.lineWidth=width;c.strokeStyle=color;c.stroke()
+  }
+ }
+ for(let n=1;n<indices.length;n++){
+  const from=indices[n-1],length=indices[n]-from,steps=Math.round(length/20)
+  // Leave both straight crossings and the shared apex free of stray cones.
+  if(n<=6){
+   for(let j=1;j<steps;j++){
+    const i=from+Math.round(j*length/steps)
+    for(const side of [-1,1]){
+     const cone=at(i,side*135)
+     if(Math.abs(cone.x-straightX)<164&&Math.abs(cone.y-crossY)<164)continue
+     if(Math.abs(cone.x-gridAxis)<300&&Math.abs(cone.y-crossY)<180)continue
+     cones.push(cone,at(N-1-i,-side*135))
+    }
+   }
+  }else if(n<=14){
+   for(let j=1;j<steps;j++){
+    const i=from+Math.round(j*length/steps)
+    for(const side of [-1,1]){
+     const cone=at(i,side*110)
+     if(Math.abs(cone.y-crossY)>130)cones.push(cone)
+    }
+   }
+  }
+  const arrows=Math.ceil(length/40)
+  for(let j=0;j<arrows;j++){
+   const i=from+(j+.5)*length/arrows
+   const p=at(i)
+   c.save();c.translate(p.x,p.y);c.rotate(p.a)
+   c.strokeStyle='#ffe679c9';c.lineWidth=6;c.beginPath()
+   c.moveTo(-11,-18);c.lineTo(6,0);c.lineTo(-11,18);c.stroke();c.restore()
+  }
+ }
+ for(const cone of cones){cone.homeX=cone.x;cone.homeY=cone.y}
+}
+function knockCone(cone,dx,dy,dt,prevX,prevY){
+ // Transfer forward motion and a glancing impulse. An off-centre strike adds spin.
+ const vx=(x-prevX)/dt,vy=(y-prevY)/dt
+ const speed=hypot(vx,vy),distance=Math.max(1,hypot(dx,dy))
+ const impulse=Math.max(32,speed*.32)
+ cone.vx=.46*vx+dx/distance*impulse
+ cone.vy=.46*vy+dy/distance*impulse
+ cone.vz=35+speed*.21
+ cone.z=0;cone.pitch=0;cone.spin=5+speed*.048
+ cone.axis=atan2(cone.vy,cone.vx)
+ cone.twist=(dx*vy-dy*vx)/distance*.023
+ cone.down=true
+}
+function tumble(cone,dt){
+ if(cone.rest)return
+ cone.vz-=480*dt
+ cone.z+=cone.vz*dt
+ if(cone.z<0){
+  cone.z=0
+  cone.vz=cone.vz< -32?-cone.vz*.36:0
+  if(cone.vz){cone.spin*=.72;cone.vx*=.8;cone.vy*=.8}
+ }
+ const drag=Math.exp(-(cone.z>0?.35:5)*dt)
+ cone.vx*=drag;cone.vy*=drag;cone.twist*=drag
+ cone.x+=cone.vx*dt;cone.y+=cone.vy*dt
+ cone.axis+=cone.twist*dt
+ if(!cone.z&&!cone.vz){
+  // Gravity and contact damping settle the cone on its side.
+  cone.target??=PI/2+PI*Math.round((cone.pitch-PI/2)/PI)
+  cone.spin+=((cone.target-cone.pitch)*150-17*cone.spin)*dt
+  if(hypot(cone.vx,cone.vy)<.5&&Math.abs(cone.spin)<.05&&Math.abs(cone.pitch-cone.target)<.01)cone.rest=true
+ }
+ cone.pitch+=cone.spin*dt
+}
+const holdSeconds=.6,minSweep=35*PI/180,driftGrace=.5
+let heldDrift=0,sweep=0,driftGap=0,zoneScore=0,retryIndex=-1
+const activeZone=()=>gateIndex===retryIndex?undefined:driftZones.find(z=>gateIndex>=z.entry&&gateIndex<z.exit)
+const holdProgress=()=>Math.min(1,heldDrift/holdSeconds,sweep/minSweep)
+function clearHold(){
+ heldDrift=sweep=driftGap=0
+}
+function updateHold(zone,prevX,prevY,dt){
+ if(holdProgress()>=1)return
+ const dx=x-zone.x,dy=y-zone.y,r=hypot(dx,dy)
+ const px=prevX-zone.x,py=prevY-zone.y
+ // The second lobe reverses direction. Only forward travel in the band counts.
+ const turn=(zone.direction??1)*atan2(py*dx-px*dy,px*dx+py*dy)
+ const onBand=zone.direction?Math.abs(r-eightRadius)<=93:dy<=0&&Math.abs(r-turnRadius)<=127
+ if(onBand&&slide>0&&turn>0){
+  heldDrift+=dt;sweep+=turn;driftGap=0
+ }else if((driftGap+=dt)>driftGrace)clearHold()
+}
+function repeatZone(zone){
+ gateIndex=zone.entry-1
+ retryIndex=gateIndex
+ score=zoneScore
+ sectorDrift=combo=0
+ clearHold()
+}
+function resetGym(){
+ gateIndex=coneHits=sectorDrift=0
+ clearHold();zoneScore=0;retryIndex=-1
+ for(const cone of cones){
+  cone.x=cone.homeX;cone.y=cone.homeY
+  cone.down=cone.rest=false;cone.target=null
+ }
+ progress=0;recover()
+}
+function retryGate(){
+ const zone=activeZone()
+ if(zone)repeatZone(zone)
+ progress=Math.max(gates[gateIndex-1]?.pos??0,Math.min(progress,gates[gateIndex].pos-85))
+ recover();clearHold();sectorDrift=0
+}
+function gymStep(prevX,prevY,dt){
+ const ca=cos(a),sa=sin(a)
+ for(const cone of cones){
+  if(cone.down){tumble(cone,dt);continue}
+  const dx=cone.x-x,dy=cone.y-y
+  if(Math.abs(dx)>42||Math.abs(dy)>42)continue
+  const u=Math.max(0,Math.abs(dx*ca+dy*sa)-(selected===1?31:29))
+  const l=Math.max(0,Math.abs(dy*ca-dx*sa)-(selected===2?13:12))
+  if(u*u+l*l<=36){
+   knockCone(cone,dx,dy,dt,prevX,prevY)
+   coneHits++;message('CONE +2 s');sound(120,.12)
+  }
+ }
+ const gate=gates[gateIndex],zone=activeZone()
+ if(zone)updateHold(zone,prevX,prevY,dt)
+ if(slide>0){
+  sectorDrift+=Math.abs(a-heading)*v*dt
+ }
+ const forward=(px,py)=>(px-gate.x)*cos(gate.a)+(py-gate.y)*sin(gate.a)
+ const from=forward(prevX,prevY),to=forward(x,y)
+ if(from>=0||to<0)return
+ const fraction=from/(from-to)
+ const gx=prevX+(x-prevX)*fraction-gate.x,gy=prevY+(y-prevY)*fraction-gate.y
+ const lateral=Math.abs(gy*cos(gate.a)-gx*sin(gate.a))
+ const inside=lateral<=93
+ if(inside&&zone&&gateIndex+1===zone.exit&&holdProgress()<1){
+  repeatZone(zone)
+  message('RETRY FROM GATE '+zone.entry)
+  return
+ }
+ if(inside){
+  // Bank each sector once, with a cap to discourage circling for points.
+  score+=Math.min(400,Math.round(sectorDrift))
+  sectorDrift=combo=0
+  gateIndex++
+  retryIndex=-1
+  if(driftZones.some(z=>z.entry===gateIndex)){zoneScore=score;clearHold()}
+  sound(gate.drift?880:630,.11)
+  if(gateIndex===gates.length)finishGym()
+  else message(zone?.exit===gateIndex?'DRIFT CLEAR':'GATE '+gateIndex)
+ }else if(lateral<210){
+  message('MISSED GATE')
+ }
+}
+function finishGym(){
+ $('gridPreview').hidden=true
+ const adjusted=adjustedTime(),points=gymRating(score,adjusted),previous=gymBest()
+ const record=!previous||points>previous.points
+ if(record)saved.set(gymKey,{points,drift:score,time:clock,coneHits,adjusted,id:selected})
+ $('gymHeading').textContent=record&&gymBest()?.points===points?'PERSONAL BEST':'COURSE CLEAR'
+ $('gymDetails').textContent=formatScore(score)+' drift points · '+coneHits+' cones down'
+ $('gymRules').textContent=clock.toFixed(3)+' s + '+2*coneHits+' s = '+adjusted.toFixed(3)+' s'
+ $('gymResult').textContent=formatScore(points)+' PTS · '+fleet[selected].name
+ $('gymStart').textContent='Retry'
+ show('gymMenu')
+}
+function gridPreview(){
+ const canvas=$('gridPreview'),c=canvas.getContext('2d')
+ canvas.hidden=false
+ c.save()
+ rect(c,'#0b1020',0,0,560,360,18)
+ c.translate(280,-6)
+ c.scale(.146,.14)
+ c.translate(-gridAxis,0)
+ c.beginPath()
+ for(const p of route)c.lineTo(p.x,p.y)
+ c.lineWidth=36;c.strokeStyle='#75829c';c.stroke()
+ for(const zone of driftZones){
+  c.beginPath();c.arc(zone.x,zone.y,zone.direction?eightRadius:turnRadius,zone.direction?0:PI,2*PI)
+  c.lineWidth=88;c.strokeStyle='#ba78ff';c.stroke()
+  dot(c,'#44db94',zone.x,zone.y,zone.direction?45:72)
+ }
+ c.font='bold 112px monospace';c.textAlign='center';c.textBaseline='middle'
+ for(const [i,g] of gates.entries()){
+  if(i===gates.length-1)break
+  if(i>=5&&i<=13)continue
+  dot(c,g.drift?'#d592ff':lime,g.x,g.y,103)
+  c.fillStyle=ink;c.fillText(String(i+1),g.x,g.y)
+ }
+ c.fillStyle='white'
+ c.fillText('START',route[0].x-40,route[0].y+65)
+ c.fillText('FINISH',route.at(-1).x+40,route.at(-1).y+65)
+ c.restore()
+}
+function gymMenu(){
+ champCar=selected;gym=true
+ if(track!==0)build(0)
+ gridPreview()
+ $('gymHeading').textContent='GYMKHANA GRID'
+ $('gymDetails').textContent=`Drift for ${holdSeconds} s in each purple bend. Brief corrections are OK. Loop left at gate 6, then switch right at gate 10.`
+ $('gymRules').textContent='Each cone adds 2 s. Miss the hold? Circle back to the turn entrance.'
+ $('gymResult').textContent='Score = (2,000 + drift points) × 40 ÷ total seconds. Bank up to 400 drift points per gate.'
+ $('gymStart').textContent='Start run'
+ show('gymMenu')
+}
+function gymLabels(){
+ $('gymCar').textContent=fleet[selected].name+' · Change car'
+ const pb=gymBest()
+ $('gymPB').textContent=pb?'Best '+formatScore(pb.points)+' pts · '+pb.adjusted.toFixed(3)+' s · '+fleet[pb.id].name:'No personal best yet'
+}
+$('gymMode').onclick=gymMenu
+$('gymCar').onclick=()=>{selected=(selected+1)%3;gymLabels()}
+$('gymStart').onclick=()=>startRound()
+$('gymExit').onclick=()=>show('title')
+function drawArena(c,project,w,h,zoom){
+ c.save()
+ for(const [i,g] of gates.entries()){
+  if(crossover.includes(i+1)&&i!==gateIndex)continue
+  const active=i===gateIndex,color=i<gateIndex?'#6d8593':g.drift?'#d592ff':lime
+  const {sx,sy}=project(g)
+  if(Math.abs(sx)>w/(2*zoom)+130||Math.abs(sy)>h/zoom+120)continue
+  c.save();c.translate(sx,sy);c.scale(1,tilt);c.rotate(g.a+yaw)
+  if(active){
+   c.strokeStyle=color;c.lineWidth=6
+   c.beginPath();c.moveTo(-37,-22);c.lineTo(-15,0);c.lineTo(-37,22);c.stroke()
+  }
+  if(i===gates.length-1){
+   for(let j=0;j<18;j++)for(let k=0;k<2;k++)rect(c,(j+k)%2?'white':ink,k*10-10,j*10-90,10,10)
+  }else rect(c,color,-4,-93,8,186)
+  c.restore()
+  if(i<gateIndex||i>gateIndex+1)continue
+  const entry=driftZones.some(z=>z.entry===i+1)
+  const label=i===5?'LEFT 6':i===9?'RIGHT 10':i===13?'EXIT 14':i===gates.length-1?'FINISH':(entry?'ENTER ':g.drift?'DRIFT ':'GATE ')+(i+1)
+  c.save();c.translate(sx,sy-51);c.scale(1/zoom,1/zoom)
+  c.font='bold 14px monospace';c.textAlign='center'
+  rect(c,active?color:ink,-42,-14,84,24,4);c.fillStyle=active?ink:color;c.fillText(label,0,3)
+  c.restore()
+ }
+ for(const cone of cones){
+  const {sx,sy}=project(cone)
+  if(Math.abs(sx)>w/(2*zoom)+30||Math.abs(sy)>h/zoom+35)continue
+  const r=cone.gate?10:7
+  c.save();c.translate(sx,sy)
+  rect(c,'#20263bc9',-r,-r*.4,2.3*r,r,2)
+  if(cone.down){
+   const azimuth=cone.axis+yaw
+   const horizontal=sin(cone.pitch),vertical=cos(cone.pitch)
+   const ux=horizontal*cos(azimuth)
+   const uy=horizontal*sin(azimuth)*tilt-vertical*Math.sqrt(1-tilt*tilt)
+   const length=hypot(ux,uy)
+   // Project the tumbling axis and lift the lowest point clear of the asphalt.
+   const lift=cone.z+Math.max(r*Math.abs(horizontal),-2.4*r*vertical)
+   c.translate(0,-lift*Math.sqrt(1-tilt*tilt))
+   c.rotate(atan2(ux,-uy))
+   c.scale(1,Math.max(.18,length))
+  }
+  rect(c,'#ff6820',-r,-r*.35,r*2,r*.7,1)
+  c.fillStyle='#ff771b';c.beginPath();c.moveTo(-r*.75,0);c.lineTo(0,-r*2.4);c.lineTo(r*.75,0);c.fill()
+  rect(c,'#fff7dc',-r*.42,-r*1.25,r*.84,r*.44)
+  c.restore()
+ }
+ c.restore()
+}
+
 function build(round=career.round){
  mapWeather=weather
  const snow=weather==='snow',rain=weather==='rain'
- // Sample a closed Catmull-Rom curve every four world units.
+ // Sample every four world units. Only race circuits wrap back to the start.
  const nodes=[[500,1300],[500,640],[880,340],[1530,650],[2230,330],[2680,650],[2400,1140],[2760,1750],[2350,2120],[1690,1800],[1170,2150],[550,1940]]
  route.length=0
  track=round
  // Deepen the esses and add alternating chicanes as the field gets faster.
- const d=track-1
- nodes[3][1]+=d*34
- nodes[6][0]-=d*42
- nodes[9][1]-=d*33
- nodes[2][0]+=65*sin(d*1.7)
- nodes[10][0]-=d*18
- if(track>=4)nodes.splice(7,1,[2640,1500],[2740,1900])
- if(track>=7)nodes.splice(3,1,[1340,610+d*30],[1720,510+d*30])
- if(track>=9)nodes.splice(11,1,[1810,1480],[1480,1650-d*14])
- const n=nodes.length
- for(let i=0;i<n;i++)for(let j=0;j<1600;j++){
+ if(round!==0){
+  const d=track-1
+  nodes[3][1]+=d*34
+  nodes[6][0]-=d*42
+  nodes[9][1]-=d*33
+  nodes[2][0]+=65*sin(d*1.7)
+  nodes[10][0]-=d*18
+  if(track>=4)nodes.splice(7,1,[2640,1500],[2740,1900])
+  if(track>=7)nodes.splice(3,1,[1340,610+d*30],[1720,510+d*30])
+  if(track>=9)nodes.splice(11,1,[1810,1480],[1480,1650-d*14])
+ }
+ const indices=[]
+ if(round===0)buildGrid(indices)
+ else for(let i=0,n=nodes.length;i<n;i++)for(let j=0;j<1600;j++){
   const t=j/1600
   const [x,y]=[0,1].map(k=>{
    const [a,b,c,d]=[-1,0,1,2].map(h=>nodes[(i+n+h)%n][k])
@@ -533,10 +913,11 @@ function build(round=career.round){
   if(!last||hypot(last.x-x,last.y-y)>=4)route.push({x,y})
  }
  N=route.length
- planCorners()
+ if(round!==0)planCorners()
  buildMinimap()
  map.width=3200;map.height=2500
  const c=map.getContext('2d')
+ if(round===0)return buildArena(c,indices)
  rect(c,snow?'#c5d9e9':rain?'#204952':'#20695b',0,0,3200,2500)
  for(let i=0;i<19000;i++)rect(c,i%2?'#ffffff12':'#12203624',random()*3200,random()*2500,9,3)
  for(let i=0;i<2300;i++){
@@ -778,16 +1159,20 @@ function reset(){
  playerWheels=newWheels();ghostWheels=newWheels()
  gear=slide=0
  tune=tuning()
- damage=trial?0:current().damage
+ damage=trial||gym?0:current().damage
  hitTime=wallDelay=sparks.length=0
  progress=-80;recover();bots.length=0
- if(!trial)for(let i=0;i<3;i++){
+ if(!trial&&!gym)for(let i=0;i<3;i++){
   const grip=455+13*track-24*i
   bots.push({grip,topSpeed:cpuTopSpeed(track,i,tune.speed),wheels:newWheels(),limits:brakingProfile(grip),
   kit:Math.min(3,1+Math.floor((track-1+2*(2-i))/4)),speed:295-25*i,yaw:0,slip:0,
   p:-16-21*i,lane:i%2?-48:48,color:['#ff5264','#48dcff','#ffae39'][i]})
  }
  x-=48;score=clock=flash=grace=0;marks.length=smoke.length=0;count=3;place=4
+ if(gym){
+  resetGym()
+  $('best').textContent=formatScore(gymBest()?.points??0)
+ }
  ticks=0;replay=[];if(trial)recordFrame()
 }
 function message(s){notice=s;flash=1}
@@ -809,14 +1194,17 @@ function update(dt){
  }
  clock+=dt;flash-=dt
  if(trial)ticks++
- if(wasPressed('recover'))recover()
+ if(wasPressed('recover')){
+  if(gym)retryGate()
+  else recover()
+ }
  let near=Infinity,next=progress
  for(let j=-5;j<=5;j++){
   const p=at(progress+j),d=hypot(x-p.x,y-p.y)
   if(d<near){near=d;next=progress+j}
  }
- progress=next
- const off=near>119,hand=isHeld('action')
+ progress=gym?Math.max(0,Math.min(N-1,next)):next
+ const off=!gym&&near>119,hand=isHeld('action')
  const boosting=perfectLaunch&&clock<=boostDuration&&isHeld('up')&&!isHeld('down')&&!hand
  const power=tune.power*(boosting?1.75:1)
  v+=(isHeld('down')?(v>0?-580:-180):isHeld('up')?power:0)*dt
@@ -841,21 +1229,30 @@ function update(dt){
    rollWheels(ghostWheels,distance/(6*dt),dt)
   }
  }
+ const prevX=x,prevY=y
  x+=cos(heading)*v*dt;y+=sin(heading)*v*dt
- collisions(dt)
+ if(gym){
+  // The outside curb stops outward travel without relocating the driver.
+  x=Math.max(32,Math.min(map.width-32,x))
+  y=Math.max(32,Math.min(map.height-32,y))
+ }else collisions(dt)
  if(damage===100)return
- const slip=Math.abs(a-heading)
+ const slip=Math.abs(a-heading),minSlip=gym?.21:.29
  slide=0
  if(off)combo=0
- else if(slip>.29&&v>135&&cos(heading-at(progress).a)>.2){
-  slide=Math.min(1,.25+(slip-.29)*1.35)
+ else if(slip>minSlip&&v>(gym?105:135)&&(gym||cos(heading-at(progress).a)>.2)){
+  slide=Math.min(1,.25+(slip-minSlip)*1.35)
   combo+=slip*v*dt*tune.drift;grace=.36
   driftTrail({x,y,a})
  }else if(combo&&(grace-=dt)<=0){
-  score+=Math.round(combo);message('+'+Math.round(combo));combo=0;sound(670,.09,'sine',990)
+  if(!gym){
+   score+=Math.round(combo);message('+'+Math.round(combo));sound(670,.09,'sine',990)
+  }
+  combo=0
  }
  for(const s of smoke)s.life-=dt*1.6
  while(smoke[0]?.life<=0)smoke.shift()
+ if(gym)return gymStep(prevX,prevY,dt)
  if(trial)recordFrame()
  if(progress>=(trial?1:3)*N){
   score+=Math.round(combo);combo=0
@@ -903,7 +1300,7 @@ function forecast(){
  return conditions.weather.toUpperCase()+' · '+(conditions.night?'NIGHT':'DAY')
 }
 function tuning(){
- const [power,handling,aero]=trial?[0,0,0]:current().levels,base=fleet[selected]
+ const [power,handling,aero]=trial||gym?[0,0,0]:current().levels,base=fleet[selected]
  return {speed:base.speed+25*power,power:305+40*power,turn:base.turn+.15*handling,
   grip:base.grip+.18*handling,steer:3.05+.15*handling,drift:1+.25*aero}
 }
@@ -1953,7 +2350,8 @@ function projectRoad(p,cx=0,cy=0){
 let mini
 function buildMinimap(){
  const path=route.map(p=>projectRoad(p))
- const xs=path.map(p=>p.sx),ys=path.map(p=>p.sy)
+ const bounds=track===0?[[0,0],[3200,0],[0,2500],[3200,2500]].map(([x,y])=>projectRoad({x,y})):path
+ const xs=bounds.map(p=>p.sx),ys=bounds.map(p=>p.sy)
  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
  mini={path,cx:(left+right)/2,cy:(top+bottom)/2,width:right-left,height:bottom-top}
 }
@@ -1970,14 +2368,20 @@ function drawMinimap(c,w,h,mobile,racers){
  c.scale(scale,scale)
  c.beginPath()
  for(const p of mini.path)c.lineTo(p.sx,p.sy)
- c.closePath();c.strokeStyle='#a2a6b6';c.lineWidth=(mobile?3:4)/scale;c.stroke()
- const start=projectRoad(at(0,-135)),end=projectRoad(at(0,135))
+ if(!gym)c.closePath()
+ c.strokeStyle='#a2a6b6';c.lineWidth=(mobile?3:4)/scale;c.stroke()
+ const line=gym?N-1:0
+ const start=projectRoad(at(line,-135)),end=projectRoad(at(line,135))
  c.beginPath();c.moveTo(start.sx,start.sy);c.lineTo(end.sx,end.sy)
  c.strokeStyle='white';c.lineWidth=2/scale;c.stroke()
  for(const p of racers){
   if(p.player)continue
   const {sx,sy}=projectRoad(p)
   dot(c,p.paint,sx,sy,(p.ghost?4:3)/scale)
+ }
+ if(gym&&gates[gateIndex]){
+  const gate=gates[gateIndex],p=projectRoad(gate)
+  dot(c,gate.drift?'#d592ff':'#ff831b',p.sx,p.sy,5/scale)
  }
  const player=projectRoad({x,y})
  dot(c,ink,player.sx,player.sy,5.5/scale)
@@ -2128,9 +2532,10 @@ function draw(){
  $('rank').textContent=trial?stamp(ticks):'P'+place+' / 4'
  $('lap').textContent='R'+track+'  LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
  if(trial)$('lap').textContent=ghost?'PB '+stamp(ghost.ticks):'TIME TRIAL'
- if(title||state==='wheels'||state==='garage'||state==='stats'||state==='trials'){showroom(c,w,h,title);return}
- const {zoom,centerY,lead}=raceCamera(w,h,touchMode.matches,v)
- c.save();rect(c,weather==='snow'?'#c5d9e9':weather==='rain'?'#204952':'#194e48',0,0,w,h)
+ if(title||state==='gymMenu'||state==='wheels'||state==='garage'||state==='stats'||state==='trials'){showroom(c,w,h,title);return}
+ const camera=raceCamera(w,h,touchMode.matches,v)
+ const {centerY,lead}=camera,zoom=camera.zoom*(gym ? .78 : 1)
+ c.save();rect(c,gym?'#414651':weather==='snow'?'#c5d9e9':weather==='rain'?'#204952':'#194e48',0,0,w,h)
  c.translate(w/2,centerY);c.scale(zoom,zoom)
  c.save();c.scale(1,tilt);c.rotate(yaw)
  const cx=x+cos(heading)*lead,cy=y+sin(heading)*lead
@@ -2143,6 +2548,7 @@ function draw(){
  }
  c.restore()
  const project=p=>projectRoad(p,cx,cy)
+ if(gym)drawArena(c,project,w,h,zoom)
  const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit,speed:b.speed,wheels:b.wheels}))
  const rival=trial?ghostAt(ticks):null
  if(rival)racers.push({...rival,wheels:ghostWheels})
@@ -2185,7 +2591,32 @@ function draw(){
  if(hitTime>0)rect(c,'rgba(255,45,30,'+hitTime*.55+')',0,0,w,h)
  const color=damage>=80?'#ff5264':damage>=50?'#ffb332':lime
  const mobile=touchMode.matches
- if(mobile){
+ if(gym){
+  $('rank').textContent=adjustedTime().toFixed(2)+'s'
+  $('lap').textContent='GATE '+(gateIndex+1)+'/'+gates.length
+  const target=gates[gateIndex],purple=target.drift
+  const behind=(x-target.x)*cos(target.a)+(y-target.y)*sin(target.a)>0
+  const goal=projectRoad(behind?{x:target.x-110*cos(target.a),y:target.y-110*sin(target.a)}:target,x,y)
+  const bearing=atan2(goal.sy,goal.sx)
+  if(behind||hypot(goal.sx,goal.sy)>155){
+   c.save();c.translate(w/2,centerY);c.rotate(bearing)
+   c.fillStyle=purple?'#d592ff':lime;c.strokeStyle=ink;c.lineWidth=2
+   c.beginPath();c.moveTo(81,0);c.lineTo(60,-10);c.lineTo(65,0);c.lineTo(60,10);c.closePath();c.fill();c.stroke()
+   c.restore()
+  }
+  const zone=activeZone(),meter=holdProgress(),panelTop=mobile?42:66
+  rect(c,ink,8,panelTop,148,zone?60:46,6)
+  if(zone){
+   rect(c,'#514368',16,panelTop+44,132,8,4)
+   rect(c,meter>=1?lime:'#d592ff',16,panelTop+44,132*meter,8,4)
+  }
+  c.font='bold 13px monospace';c.fillStyle=purple?'#d592ff':lime
+  const turnCue=zone?.direction===1?'LEFT ':zone?.direction===-1?'RIGHT ':'HOLD '
+  const cue=gateIndex===5?'LOOP LEFT':gateIndex===9?'SWITCH RIGHT':gateIndex===13?'EXIT STRAIGHT':null
+  const instruction=zone?(meter>=1?(cue??'DRIFT CLEAR'):turnCue+Math.floor(meter*100)+'%'):cue??(purple?'ENTER DRIFT':gateIndex===gates.length-1?'FINISH':'PASS THROUGH')
+  c.fillText(behind?'CIRCLE BACK':instruction,16,panelTop+18)
+  c.fillStyle='#ffab68';c.fillText(coneHits+' CONES  +'+2*coneHits+' s',16,mobile?78:102)
+ }else if(mobile){
   rect(c,ink,7,42,137,44,6)
   c.fillStyle=color;c.font='bold 12px monospace'
   c.fillText('DMG '+damage+'%  '+Math.round(Math.abs(v)*.32)+' km/h',13,61)
@@ -2201,9 +2632,9 @@ function draw(){
  drawMinimap(c,w,h,mobile,racers)
  c.fillStyle='white';c.font='bold 17px monospace'
  if(!mobile){rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)}
- const wrong=cos(at(progress).a-heading)*Math.sign(v)<-.4
+ const wrong=!gym&&cos(at(progress).a-heading)*Math.sign(v)<-.4
  const launching=perfectLaunch&&clock<=boostDuration
- const label=count>0?Math.ceil(count):launching?'Perfect Launch!':clock<.65?'GO!':wrong?'WRONG WAY':combo?'DRIFT +'+Math.round(combo):flash>0?notice:''
+ const label=count>0?Math.ceil(count):launching?'Perfect Launch!':clock<.65?'GO!':gym&&flash>0&&(notice==='CONE +2 s'||notice?.startsWith('RETRY FROM'))?notice:wrong?'WRONG WAY':combo?'DRIFT +'+Math.round(combo):flash>0?notice:''
  if(label){
   c.textAlign='center';c.font='italic 900 '+(launching?Math.min(w*.104,mobile?34:52):clock<.65?(mobile?46:70):(mobile?22:30))+'px sans-serif'
   c.lineWidth=7;c.strokeStyle=ink;c.strokeText(label,w/2,h*.32);c.fillStyle=lime;c.fillText(label,w/2,h*.32);c.textAlign='start'
@@ -2215,7 +2646,11 @@ function show(next) {
   if(next!=='playing')quietRoad()
   releaseTouches()
   $('touch').hidden=next!=='playing'
-  if(next==='title'&&trial){selected=champCar;trial=false}
+  if(next==='title'&&(trial||gym)){
+   selected=champCar;trial=gym=false
+   $('best').textContent=best===null?'—':formatScore(best)
+  }
+  if(next==='gymMenu')gymLabels()
   if(next==='playing'){stopTheme();roar?.stop()}
   if(themeScreen(state)&&!themeScreen(next)&&themeWanted)stopTheme(.45)
   if(next==='finale')victoryStart=performance.now()
@@ -2227,17 +2662,17 @@ function show(next) {
     $('nextRace').disabled=needsRepair()
     $('nextRace').textContent=needsRepair()?'Repair required':track<career.round?'Next race':career.champion?'Rematch':'Retry race'
   }
-  for (const id of ['intro','finale','trials','timed','stats','title', 'garage', 'wheels', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  for (const id of ['intro','finale','trials','timed','gymMenu','stats','title', 'garage', 'wheels', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
 }
 
 function startRound() {
-  if(!trial&&needsRepair())return
-  const round=trial?course:career.round
-  const conditions=trial?trialConditions:stageConditions()
+  if(!gym&&!trial&&needsRepair())return
+  const round=gym?0:trial?course:career.round
+  const conditions=gym?{weather:'clear',night:false}:trial?trialConditions:stageConditions()
   weather=conditions.weather
   night=conditions.night
   if(track!==round||mapWeather!==weather)build(round)
-  if(!trial)saved.set('vehicle',selected)
+  if(!trial&&!gym)saved.set('vehicle',selected)
   reset();
   _stepPressed.clear();               // the key that started the round is not its first move
 
@@ -2294,6 +2729,12 @@ function frame() {
     if(wasPressed('action'))ignite()
   } else if(state==='finale'){
     if(wasPressed('action'))show('won')
+  } else if(state==='gymMenu'){
+    if(wasPressed('pause'))show('title')
+    else if(wasPressed('action'))startRound()
+    else if(wasPressed('left')||wasPressed('right')){
+     selected=(selected+(wasPressed('left')?2:1))%3;gymLabels()
+    }
   } else if(state==='stats'){
     if(wasPressed('pause')||wasPressed('action'))show('title')
   } else if(state==='trials'||state==='timed'){
@@ -2343,7 +2784,7 @@ function frame() {
 
 
   if (typeof draw === 'function') draw(dt, _accumulator / STEP);
-  $('score').textContent = formatScore(score);
+  $('score').textContent = formatScore(score+(gym?Math.min(400,Math.round(sectorDrift)):0));
  requestAnimationFrame(frame)
 }
 build();resized();reset()
