@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const noop=()=>{}, context=new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(obj,key)=>obj[key]??noop})
 const elements={}
-const document={createElement:()=>({getContext:()=>context}),documentElement:{style:{setProperty:noop}},querySelectorAll:()=>[],getElementById:id=>elements[id]??={setAttribute:noop,classList:{toggle:noop},getContext:()=>context}}
+const document={createElement:()=>({getContext:()=>context}),documentElement:{style:{setProperty:noop}},querySelectorAll:()=>[],getElementById:id=>elements[id]??={style:{},setAttribute:noop,classList:{toggle:noop},getContext:()=>context}}
 const storage=new Map()
 const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
@@ -404,15 +404,35 @@ assert(zoomBlocked('gesturestart')&&zoomBlocked('gesturechange'))
 assert(zoomBlocked('touchstart')&&zoomBlocked('touchmove',2))
 assert(!zoomBlocked('touchstart',1,true)&&!zoomBlocked('touchmove'))
 const finger=(pointerId,clientX=0,clientY=0)=>({pointerId,clientX,clientY,preventDefault:noop})
-for(const key of ['steer','drift']){
+for(const key of ['steer','drift','gas']){
  $(key).setPointerCapture=noop
  $(key).hasPointerCapture=()=>true
 }
 $('steer').getBoundingClientRect=()=>({left:0,top:0,width:150,height:150})
+assert($('gas').hidden)
+showGasButton(true)
+assert(!$('gas').hidden)
+$('gas').onpointerdown(finger(8))
+$('steer').onpointerdown(finger(9,100,75))
+assert.equal(strength('up'),1)
+assert(strength('right')>0&&strength('right')<1)
+$('gas').onpointercancel(finger(8))
+assert(!isHeld('up')&&isHeld('right'))
+$('steer').onpointerup(finger(9))
+showGasButton(false)
 $('drift').onpointerdown(finger(2))
 assert(isHeld('action')&&!isHeld('up'))
 $('steer').onpointerdown(finger(1,75,22))
 assert(isHeld('up')&&!isHeld('left'))
+assert.equal(strength('up'),1)
+$('steer').onpointermove(finger(1,78,73))
+assert(!isHeld('up')&&!isHeld('right'))
+$('steer').onpointermove(finger(1,100,50))
+assert(strength('right')>.4&&strength('right')<.5)
+assert.equal(strength('up'),strength('right'))
+$('steer').onpointerdown(finger(3,0,75))
+$('steer').onpointerup(finger(3))
+assert(isHeld('right')&&isHeld('action'))
 $('steer').onpointermove(finger(1,24,22))
 assert(isHeld('up')&&isHeld('left')&&isHeld('action'))
 update(STEP);assert(playerWheels.steer<0)
@@ -422,6 +442,7 @@ $('steer').onpointermove(finger(1,75,130))
 assert(isHeld('down')&&!isHeld('right'))
 $('steer').onpointercancel(finger(1))
 assert(!isHeld('down')&&isHeld('action'))
+assert.equal($('stick').style.transform,'translate(0px,0px)')
 $('drift').onlostpointercapture(finger(2))
 assert.equal(_held.size,0)
 $('recover').onclick()
@@ -760,6 +781,21 @@ $('gymMode').onclick()
 assert.equal(state,'gymMenu')
 $('gymStart').onclick()
 assert.equal(gates.length,20)
+// Simulate losing the cached pavement during the first purple bend.
+{
+ const cone=cones[0]
+ gateIndex=1;heldDrift=.35;cone.down=true;cone.x+=12
+ const before=JSON.stringify([cones,gates,gateIndex,heldDrift,x,y])
+ const seed=_seed,stroke=context.stroke
+ let bands=0
+ context.stroke=()=>{if(context.strokeStyle==='#9f54f459')bands++}
+ map.oncontextrestored()
+ context.stroke=stroke
+ assert.equal(bands,driftZones.length)
+ assert.equal(_seed,seed)
+ assert.equal(JSON.stringify([cones,gates,gateIndex,heldDrift,x,y]),before)
+ resetGym()
+}
 assert(gates[0].pos*4>1800)
 assert(eightRadius<turnRadius)
 for(const i of [9,13]){

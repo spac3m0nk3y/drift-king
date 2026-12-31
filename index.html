@@ -77,9 +77,7 @@ body:has(#garage.show) #hud{display:none}
  .mobile{display:block}
  #touch:not([hidden]){display:block;position:fixed;inset:0;touch-action:none}
  #touch button,#paused button{touch-action:none;border:1px solid #ffffff65;border-radius:13px;background:#101327df;color:white;font:bold 13px monospace;min-height:44px;padding:0 12px}
- #touch .pad{position:absolute;bottom:12px;display:flex;gap:6px;--key:clamp(48px,min(15vw,17vh),84px)}
- #touch .pad button{width:var(--key);height:var(--key);padding:0}
- #touch #gas,#paused button{background:var(--lime);color:#101327}
+ #paused button{background:var(--lime);color:#101327}
  #touch button[aria-pressed=true],#touch button:active{background:white!important;color:#12152a!important;transform:scale(.94)}
  #tools{position:absolute;top:42px;right:8px;display:flex;gap:5px}
  #hud{inset:4px 6px auto;font-size:clamp(10px,3vw,14px);padding:7px}
@@ -143,13 +141,28 @@ body:has(#stats.show) #hud{display:none}
 #title #openStats,#title #timeMode{background:#272f46;color:white}
 #title button{padding:12px 15px;font-size:clamp(12px,2vw,18px)}
 @media(any-pointer:coarse){
- #touch #steer{display:grid;--unit:clamp(43px,min(16vw,19vh),80px);grid-template-columns:repeat(3,var(--unit));grid-template-rows:repeat(3,var(--unit));gap:0;left:10px;background:radial-gradient(circle,#11182dd9 0%,#11182d70 65%,transparent 66%)}
- #touch #steer button{width:100%;height:100%;min-height:0;pointer-events:none;font-size:23px}
- #gas{grid-area:1/2} #brake{grid-area:3/2} #left{grid-area:2/1} #right{grid-area:2/3}
- #touch #drift{position:absolute;bottom:24px;right:16px;width:clamp(90px,25vw,125px);height:clamp(90px,25vw,125px);border-radius:50%;border:3px solid var(--lime);color:var(--lime);padding:0;font-size:14px}
+ #steer{position:absolute;bottom:14px;left:14px;width:clamp(128px,min(46vw,50vh),210px);aspect-ratio:1;border-radius:50%;touch-action:none;background:radial-gradient(circle,#10132799 45%,#101327dc 46%);box-shadow:inset 0 0 0 2px #ffffff60;display:grid;place-items:center}
+ #steer::before,#steer::after{position:absolute;color:white;font:bold 11px monospace;letter-spacing:1px;pointer-events:none}
+ #steer::before{content:"GAS";top:8%}
+ #steer::after{content:"BRAKE";bottom:8%}
+ #stick{width:34%;aspect-ratio:1;border-radius:50%;background:var(--lime);box-shadow:inset 0 0 0 4px #10132755,0 4px 10px #0007;pointer-events:none;z-index:1}
+ #touch{--pedal:clamp(90px,25vw,125px)}
+ #touch:has(#gas:not([hidden])){--pedal:min(clamp(90px,25vw,125px),calc(50vh - 66px))}
+ #touch button#gas{bottom:calc(36px + var(--pedal));background:var(--lime);color:#101327}
+ #touch :is(#drift,#gas){position:absolute;bottom:24px;right:16px;width:var(--pedal);height:var(--pedal);border-radius:50%;border:3px solid var(--lime);color:var(--lime);padding:0;font-size:14px}
 }
-#title #audioToggle{position:fixed;right:12px;top:12px;background:#151933;color:white;padding:10px 14px;margin:0;font-size:13px}
-#version{position:fixed;right:14px;bottom:12px;background:#101327df;color:#dae3f7;font:bold 12px monospace;padding:5px 9px}
+#title #audioToggle,:is(#title,#paused) .gas-toggle,:is(#title,#paused) button.fullscreen{position:fixed;right:12px;top:12px;background:#151933;color:white;padding:10px 14px;margin:0;font-size:13px}
+#title .gas-toggle{right:120px}
+#paused button.gas-toggle{left:12px;right:auto}
+:is(#title,#paused) .gas-toggle{display:none;border:1px solid #ffffff65;cursor:pointer;font:bold 13px monospace}
+@media(any-pointer:coarse){
+ :is(#title,#paused) .gas-toggle{display:block}
+ :is(#title,#paused) .gas-toggle[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+}
+:is(#title,#paused) button.fullscreen{border:0;cursor:pointer;font:bold 13px monospace;transform:skew(-9deg)}
+:is(#title,#paused) button.fullscreen{top:auto;bottom:12px}
+:is(#title,#paused) button.fullscreen[hidden]{display:none}
+#version{position:fixed;left:14px;bottom:12px;background:#101327df;color:#dae3f7;font:bold 12px monospace;padding:5px 9px}
 #trials #nightToggle,#weather{background:#151933;color:white;border:1px solid #8390aa;padding:9px;pointer-events:auto;cursor:pointer;font:bold clamp(12px,2vw,16px) monospace}
 #trials #nightToggle[aria-pressed=true]{background:var(--lime);color:#101327}
 #trials>div{max-height:90vh;overflow:auto;pointer-events:auto}
@@ -224,14 +237,15 @@ body:has(#gymMenu.show) #hud{display:none}
  #garage .bay{height:max(51vh,310px);box-sizing:border-box;padding-top:2vh}
  #garage .briefing h2{font-size:6vw}
  #title{align-items:safe end;background:linear-gradient(0deg,#0b1020 15%,transparent 80%)}
- #title>div{padding-bottom:5vh}
+ #title>div{padding-bottom:max(5vh,64px)}
  #title h1{font-size:min(14vw,10vh);margin:2vh 0}
 }
 </style></head><body>
 <canvas id="road"></canvas>
 <div id="touch" hidden>
  <div id="tools"><button id="recover">Reset car</button><button id="pause">Pause</button></div>
- <div id="steer" class="pad"><button id="gas" aria-label="Accelerate">▲</button><button id="left" aria-label="Left">◀</button><button id="right" aria-label="Right">▶</button><button id="brake" aria-label="Brake and reverse">▼</button></div>
+ <div id="steer" role="group" aria-label="Driving stick. Up for gas, down to brake or reverse, left and right to steer."><span id="stick"></span></div>
+ <button id="gas" hidden>GAS</button>
  <button id="drift">HAND<br>BRAKE</button>
 </div>
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
@@ -284,8 +298,10 @@ body:has(#gymMenu.show) #hud{display:none}
 <button id="gymMode">GYMKHANA GRID</button>
 <button id="openStats">CAREER STATS</button></div>
 <span id="version">v1.0.0</span>
+<button class="gas-toggle">Gas button off</button>
+<button class="fullscreen" hidden>Full screen</button>
 <button id="audioToggle">Sound on</button>
-<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>▲ Gas · ▼ Brake / Reverse</p><p>Steer diagonally · Hold handbrake to drift.</p></div>
+<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>Stick up to accelerate · Down to brake or reverse</p><p>Move sideways to steer · Hold handbrake to drift.</p></div>
 </div></div>
 <section id="stats" class="screen"><div>
 <button id="closeStats">Back</button><h1>CAREER <b>STATS</b></h1>
@@ -341,7 +357,9 @@ body:has(#gymMenu.show) #hud{display:none}
 <button id="fitWheel"></button> <button id="wheelBack">Garage</button>
 </div></section>
 <div id="paused" class="screen"><div>
-  <h1>PAUSED</h1>
+  <button class="gas-toggle">Gas button off</button>
+<button class="fullscreen" hidden>Full screen</button>
+<h1>PAUSED</h1>
   <button id="resume">Resume</button><button id="quit">Abandon race</button><p class="desktop">Esc to resume</p>
   <p class="leave desktop">Press <span class="key">Q</span> to go back to Game Vibes</p>
 </div></div>
@@ -433,11 +451,13 @@ const keyBinding = event => {
 };
 const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
 let _inStep = false;
-const isHeld = action => [..._held.values()].some(key => ACTIONS[action].includes(key));
+const analog={left:0,right:0,up:0,down:0}
+const strength=action=>[..._held.values()].some(key=>ACTIONS[action].includes(key))?1:(analog[action]??0)
+const isHeld=action=>strength(action)>0
 const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
 addEventListener('keydown', event => {
   if(event.target===$('weather'))return
-  if(event.key==='Enter' && event.target.closest?.('button')){
+  if((event.key==='Enter' || (event.code==='Space' && event.target.matches?.('.fullscreen'))) && event.target.closest?.('button')){
     if(event.repeat)event.preventDefault()
     return
   }
@@ -506,44 +526,64 @@ function preventRaceZoom(event){
 for(const type of ['gesturestart','gesturechange','touchstart','touchmove']){
  addEventListener(type,preventRaceZoom,{capture:true,passive:false})
 }
-const fingers=new Map()
-const controls={left:'ArrowLeft',right:'ArrowRight',gas:'ArrowUp',brake:'ArrowDown',drift:'Space'}
-function moveFinger(id,names){
- for(const name of fingers.get(id)||[])_held.delete('touch-'+id+'-'+name)
- if(names.length){
-  fingers.set(id,names)
-  for(const name of names)_held.set('touch-'+id+'-'+name,controls[name])
- }else fingers.delete(id)
- for(const name of Object.keys(controls)){
-  $(name).setAttribute('aria-pressed',String([...fingers.values()].some(keys=>keys.includes(name))))
+const gasToggles=document.querySelectorAll('.gas-toggle')
+function showGasButton(enabled){
+ $('gas').hidden=!enabled
+ for(const button of gasToggles){
+  button.textContent=enabled?'Gas button on':'Gas button off'
+  button.setAttribute('aria-pressed',String(enabled))
  }
 }
-function directions(dx,dy){
- const keys=[]
- if(Math.abs(dx)>.28)keys.push(dx<0?'left':'right')
- if(Math.abs(dy)>.28)keys.push(dy<0?'gas':'brake')
- return keys
+showGasButton(saved.get('gasButton',false)===true)
+for(const button of gasToggles)button.onclick=()=>{
+ const enabled=$('gas').hidden
+ showGasButton(enabled)
+ saved.set('gasButton',enabled)
+}
+const pointers=new Map()
+function moveStick(dx,dy,radius){
+ const distance=Math.hypot(dx,dy)
+ const scale=1/Math.max(radius,distance)
+ $('stick').style.transform='translate('+dx*scale*radius+'px,'+dy*scale*radius+'px)'
+ // Independent axes allow full throttle while cornering. Ignore thumb jitter.
+ const axis=value=>Math.max(0,Math.min(1,(value/radius-.12)/.88))
+ analog.left=axis(-dx);analog.right=axis(dx)
+ analog.up=axis(-dy);analog.down=axis(dy)
+}
+function releaseControl(name){
+ pointers.delete(name)
+ if(name==='steer')moveStick(0,0,1)
+ else{
+  _held.delete('touch-'+name)
+  $(name).setAttribute('aria-pressed','false')
+ }
 }
 function releaseTouches(){
- for(const id of fingers.keys())moveFinger(id,[])
+ for(const name of pointers.keys())releaseControl(name)
 }
-for(const name of ['steer','drift']){
+for(const name of ['steer','drift','gas']){
  const button=$(name)
  function read(e){
-  if(name==='drift')return moveFinger(e.pointerId,['drift'])
   const r=button.getBoundingClientRect()
-  moveFinger(e.pointerId,directions(2*(e.clientX-r.left)/r.width-1,2*(e.clientY-r.top)/r.height-1))
+  moveStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,r.width*.33)
  }
  button.onpointerdown=e=>{
-  if(state!=='playing')return
+  if(state!=='playing'||pointers.has(name))return
   e.preventDefault()
   button.setPointerCapture(e.pointerId)
-  read(e)
+  pointers.set(name,e.pointerId)
+  if(name==='steer')read(e)
+  else{
+   _held.set('touch-'+name,name==='gas'?'ArrowUp':'Space')
+   button.setAttribute('aria-pressed','true')
+  }
  }
  button.onpointermove=e=>{
-  if(button.hasPointerCapture(e.pointerId)&&state==='playing')read(e)
+  if(name==='steer'&&pointers.get(name)===e.pointerId)read(e)
  }
- button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>moveFinger(e.pointerId,[])
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+  if(pointers.get(name)===e.pointerId)releaseControl(name)
+ }
 }
 $('recover').onclick=()=>{if(state==='playing')_stepPressed.add('r')}
 $('pause').onclick=()=>{if(state==='playing')show('paused')}
@@ -563,7 +603,8 @@ const {sin,cos,hypot,PI,atan2}=Math, lime='#daff36', ink='#12152a'
 const route=[],bots=[],marks=[],smoke=[]
 let N,x,y,a,v,heading,progress,combo,grace,count,place,clock,notice,flash
 function resized(){
- canvas.width=innerWidth;canvas.height=innerHeight
+ if(canvas.width!==innerWidth)canvas.width=innerWidth
+ if(canvas.height!==innerHeight)canvas.height=innerHeight
 }
 addEventListener('resize',resized)
 function rect(c,color,x,y,w,h,r=0){
@@ -651,6 +692,40 @@ function buildArena(c,indices){
   if(!crossover.slice(1).includes(n))for(const side of [-1,1])cones.push({...at(pos,side*93),gate:n})
  }
  for(const side of [-1,1])cones.push({...at(0,side*93),gate:-1})
+ for(let n=1;n<indices.length;n++){
+  const from=indices[n-1],length=indices[n]-from,steps=Math.round(length/20)
+  // Leave both straight crossings and the shared apex free of stray cones.
+  if(n<=6){
+   for(let j=1;j<steps;j++){
+    const i=from+Math.round(j*length/steps)
+    for(const side of [-1,1]){
+     const cone=at(i,side*135)
+     if(Math.abs(cone.x-straightX)<164&&Math.abs(cone.y-crossY)<164)continue
+     if(Math.abs(cone.x-gridAxis)<300&&Math.abs(cone.y-crossY)<180)continue
+     cones.push(cone,at(N-1-i,-side*135))
+    }
+   }
+  }else if(n<=14){
+   for(let j=1;j<steps;j++){
+    const i=from+Math.round(j*length/steps)
+    for(const side of [-1,1]){
+     const cone=at(i,side*110)
+     if(Math.abs(cone.y-crossY)>130)cones.push(cone)
+    }
+   }
+  }
+ }
+ for(const cone of cones){cone.homeX=cone.x;cone.homeY=cone.y}
+ const arenaSeed=_seed
+ paintArena(c,indices)
+ // A restored canvas is blank. Repaint only the scenery, preserving the run.
+ map.oncontextrestored=()=>{
+  const liveSeed=_seed
+  _seed=arenaSeed
+  try{paintArena(c,indices)}finally{_seed=liveSeed}
+ }
+}
+function paintArena(c,indices){
  // Parking bays, drive aisles and faded pavement markings, with no track walls.
  rect(c,'#414651',0,0,map.width,map.height)
  for(let row=0;row<7;row++){
@@ -676,27 +751,7 @@ function buildArena(c,indices){
   }
  }
  for(let n=1;n<indices.length;n++){
-  const from=indices[n-1],length=indices[n]-from,steps=Math.round(length/20)
-  // Leave both straight crossings and the shared apex free of stray cones.
-  if(n<=6){
-   for(let j=1;j<steps;j++){
-    const i=from+Math.round(j*length/steps)
-    for(const side of [-1,1]){
-     const cone=at(i,side*135)
-     if(Math.abs(cone.x-straightX)<164&&Math.abs(cone.y-crossY)<164)continue
-     if(Math.abs(cone.x-gridAxis)<300&&Math.abs(cone.y-crossY)<180)continue
-     cones.push(cone,at(N-1-i,-side*135))
-    }
-   }
-  }else if(n<=14){
-   for(let j=1;j<steps;j++){
-    const i=from+Math.round(j*length/steps)
-    for(const side of [-1,1]){
-     const cone=at(i,side*110)
-     if(Math.abs(cone.y-crossY)>130)cones.push(cone)
-    }
-   }
-  }
+  const from=indices[n-1],length=indices[n]-from
   const arrows=Math.ceil(length/40)
   for(let j=0;j<arrows;j++){
    const i=from+(j+.5)*length/arrows
@@ -706,7 +761,6 @@ function buildArena(c,indices){
    c.moveTo(-11,-18);c.lineTo(6,0);c.lineTo(-11,18);c.stroke();c.restore()
   }
  }
- for(const cone of cones){cone.homeX=cone.x;cone.homeY=cone.y}
 }
 function knockCone(cone,dx,dy,dt,prevX,prevY){
  // Transfer forward motion and a glancing impulse. An off-centre strike adds spin.
@@ -969,6 +1023,7 @@ function build(round=career.round){
  N=route.length
  if(round!==0)planCorners()
  buildMinimap()
+ map.oncontextrestored=null
  map.width=3200;map.height=2500
  const c=map.getContext('2d')
  if(round===0)return buildArena(c,indices)
@@ -1231,7 +1286,7 @@ function reset(){
 }
 function message(s){notice=s;flash=1}
 function update(dt){
- const steer=+isHeld('right')-isHeld('left')
+ const steer=strength('right')-strength('left')
  steerWheels(playerWheels,steer,dt)
  if(count>0){
   const gas=isHeld('up')
@@ -1261,14 +1316,15 @@ function update(dt){
  const off=!gym&&near>119,hand=isHeld('action')
  const boosting=perfectLaunch&&clock<=boostDuration&&isHeld('up')&&!isHeld('down')&&!hand
  const power=tune.power*(boosting?1.75:1)
- v+=(isHeld('down')?(v>0?-580:-180):isHeld('up')?power:0)*dt
+ const brake=strength('down'),gas=strength('up')
+ v+=(brake?(v>0?-580:-180)*brake:power*gas)*dt
  if(boosting&&Math.floor(clock*30)!==Math.floor((clock-dt)*30)){
   for(const side of [-1,1]){
    const offset=side*(14+4*sin(clock*29))
    smoke.push({x:x-24*cos(a)-offset*sin(a),y:y-24*sin(a)+offset*cos(a),life:1})
   }
  }
- v=Math.max(-148,Math.min(tune.speed,v*Math.exp(-dt*(off?3.5:hand?1.15:isHeld('up')?.46:.87))))
+ v=Math.max(-148,Math.min(tune.speed,v*Math.exp(-dt*(off?3.5:hand?1.15:.87-.41*gas))))
  a+=steer*Math.min(1,Math.abs(v)/100)*Math.sign(v)*(hand?tune.steer:tune.turn)*dt
  heading+=(a-heading)*(1-Math.exp(-dt*(hand?tune.grip:10)))
  rollWheels(playerWheels,v*cos(heading-a),dt,hand)
@@ -2085,6 +2141,26 @@ function toggleSound(){
  syncIntro()
 }
 $('audioToggle').textContent=_muted?'Sound off':'Sound on'
+const fullscreenButtons=document.querySelectorAll('button.fullscreen')
+function syncFullscreen(){
+ for(const button of fullscreenButtons){
+  button.hidden=!document.fullscreenEnabled
+  button.textContent=document.fullscreenElement?'Exit full screen':'Full screen'
+ }
+}
+for(const button of fullscreenButtons){
+ button.onclick=async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen()
+   button.blur()
+  }catch{
+   button.textContent='Try again'
+  }
+ }
+}
+addEventListener('fullscreenchange',syncFullscreen)
+syncFullscreen()
 $('audioToggle').onclick=()=>{_unlockSound();toggleSound()}
 // Starter chatter, uneven first firings, then a throttle blip settling to idle.
 function renderIgnition(rate){
@@ -2552,7 +2628,7 @@ function raceCamera(w,h,mobile,speed){
  if(!mobile)return {zoom:base,centerY:h*.54,lead:speed*.24}
  const portrait=h>=w
  const zoom=base*(portrait?1.6:1.4)
- // Limit look-ahead in screen pixels so the car stays clear of the D-pad.
+ // Limit look-ahead in screen pixels so the car stays clear of the stick.
  const padWidth=10+3*Math.max(43,Math.min(w*.16,h*.19,80))
  const sideRoom=portrait?w*.19:Math.max(0,w/2-padWidth-40*zoom)
  const maxLead=Math.min(sideRoom,h*.12/tilt)/zoom
