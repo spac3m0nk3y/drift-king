@@ -252,6 +252,14 @@ body:has(#gymMenu.show) #hud{display:none}
  #title>div{padding-bottom:max(5vh,64px)}
  #title h1{font-size:min(14vw,10vh);margin:2vh 0}
 }
+#hud{display:grid;grid-template-columns:1fr 1fr auto 1fr 1fr;align-items:center;gap:0 6px}
+#hud>span:nth-last-child(-n+2){text-align:right}
+#speed{color:var(--lime);font-size:1.22em;white-space:nowrap}
+@media(max-width:720px){
+ #hud{grid-template-columns:1fr auto 1fr;line-height:1.1;padding:4px 7px;font-size:clamp(10px,2.5vw,13px)}
+ #speed{grid-area:1/2/3/3;font-size:1.6em}
+ #lap{grid-area:2/1}
+}
 </style></head><body>
 <canvas id="road"></canvas>
 <div id="touch" hidden>
@@ -263,7 +271,7 @@ body:has(#gymMenu.show) #hud{display:none}
  <button id="brake" hidden>BRAKE</button>
  <button id="drift">DRIFT</button>
 </div>
-<div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
+<div id="hud"><b id="rank"></b><span id="lap"></span><b id="speed"></b><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
 <section id="intro" class="screen show cinematic"><div>
 <b>///　NIGHT RUN　 /　 01</b>
 <h1>MARATHON <em>DRIFT</em></h1>
@@ -278,8 +286,11 @@ body:has(#gymMenu.show) #hud{display:none}
 <button id="podium">Race results</button>
 </div></section>
 <section id="gymMenu" class="screen"><div>
-<b>/// PARKING LOT　 ·　 20 GATES</b>
+<b id="gymCount"></b>
 <h1 id="gymHeading"></h1>
+<div><button id="gymPrev" aria-label="Previous course">◀</button>
+<b id="gymName"></b>
+<button id="gymNext" aria-label="Next course">▶</button></div>
 <canvas id="gridPreview" width="560" height="360" aria-label="Mirrored hairpins with a central figure eight. Drift left then right around the two center islands."></canvas>
 <p id="gymDetails"></p><p id="gymRules"></p>
 <p id="gymResult"></p><p id="gymPB"></p>
@@ -310,9 +321,9 @@ body:has(#gymMenu.show) #hud{display:none}
 <p>BUILD YOUR CAR. WIN THE TITLE.</p>
 <div id="modes"><button id="openCircuit"><span class="desktop">SPACE / </span>RACE CIRCUIT</button>
 <button id="openGarage">GARAGE</button> <button id="timeMode">TIME TRIAL</button>
-<button id="gymMode">GYMKHANA GRID</button>
+<button id="gymMode">GYMKHANA</button>
 <button id="openStats">CAREER STATS</button></div>
-<span id="version">v1.0.7</span>
+<span id="version">v1.0.8</span>
 <button class="settings-open">Settings</button>
 <button class="fullscreen" hidden>Full screen</button>
 
@@ -321,6 +332,8 @@ body:has(#gymMenu.show) #hud{display:none}
 <dialog id="settings" aria-labelledby="settingsHeading">
 <h2 id="settingsHeading">SETTINGS</h2>
 <button id="audioToggle">Sound <b id="soundValue"></b></button>
+<button id="speedUnits">Speed units <b id="speedValue"></b></button>
+<button id="cameraZoom">Camera zoom <b id="zoomValue"></b></button>
 <p>TOUCH CONTROLS</p>
 <button id="steering">Left control <b id="steeringValue"></b></button>
 <button id="gasButton">Gas button <b id="gasValue"></b></button>
@@ -342,7 +355,7 @@ body:has(#gymMenu.show) #hud{display:none}
 <div class="shop mods">
 <b id="wallet"></b><p id="receipt" role="status"></p>
 <button id="repair"></button>
-<button id="upgrade0"></button><p>+40 power and +8 km/h per level</p>
+<button id="upgrade0"></button><p id="engineBenefit"></p>
 <button id="upgrade1"></button><p>Quicker steering and more grip</p>
 <button id="upgrade2"></button><p id="aero"></p>
 </div>
@@ -386,7 +399,6 @@ body:has(#gymMenu.show) #hud{display:none}
 <button class="fullscreen" hidden>Full screen</button>
 <h1>PAUSED</h1>
   <button id="resume">Resume</button><button id="quit">Abandon race</button><p class="desktop">Esc to resume</p>
-  <p class="leave desktop">Press <span class="key">Q</span> to go back to Game Vibes</p>
 </div></div>
 
 <div id="over" class="screen"><div>
@@ -402,7 +414,7 @@ body:has(#gymMenu.show) #hud{display:none}
 </div></div>
 
 <div id="help" class="screen"><div>
-  <h1>CONTROLS</h1><p>Finish to advance. At 100% damage, retry the race.</p><p>Garage · 1–3 upgrade the selected car · R repairs at $4 per 1%</p><p>Earn $1 per 50 drift points, up to $200 per finish.</p>
+  <h1>CONTROLS</h1><p>Finish in the top 3 to advance. Win race 10 for the title. At 100% damage, retry the race.</p><p>Garage · 1–3 upgrade the selected car · R repairs at $4 per 1%</p><p>Earn $1 per 50 drift points, up to $200 per finish.</p>
   <table>
     <tr><td class="key">← → / A D</td><td>Steer</td></tr><tr><td class="key">↑ ↓ / W S</td><td>Throttle, brake, reverse</td></tr><tr><td class="key">Space</td><td>Slide, straighten to bank</td></tr><tr><td class="key">R</td><td>Return to road</td></tr>
     <tr><td class="key">Perfect Launch</td><td>Press and hold gas in the last ¼ second before GO</td></tr>
@@ -468,7 +480,7 @@ function random() {
 // frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
 const ACTIONS = {
   recover: ['r'], left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
-  action: ['Space', 'Enter'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'],
+  action: ['Space', 'Enter'], pause: ['Escape', 'p'], mute: ['m'], help: ['/', '?'],
 };
 const keyBinding = event => {
   const key = event.key.toLowerCase();
@@ -555,6 +567,33 @@ for(const button of document.querySelectorAll('.settings-open')){
  button.onclick=()=>$('settings').showModal()
 }
 $('done').onclick=()=>$('settings').close()
+let speedUnit=saved.get('speedUnit','km/h')==='mph'?'mph':'km/h'
+function formatSpeed(speed){
+ const kmh=Math.abs(speed)*.32
+ return Math.round(speedUnit==='mph'?kmh/1.609344:kmh)+' '+speedUnit
+}
+function displaySpeedUnit(){
+ $('speedValue').textContent=speedUnit
+ $('engineBenefit').textContent='+40 power and +'+formatSpeed(25)+' per level'
+}
+$('speedUnits').onclick=()=>{
+ speedUnit=speedUnit==='mph'?'km/h':'mph'
+ saved.set('speedUnit',speedUnit)
+ displaySpeedUnit()
+}
+displaySpeedUnit()
+const zoomLevels=[100,120,150]
+let zoomPercent=saved.get('cameraZoom',100)
+if(!zoomLevels.includes(zoomPercent))zoomPercent=100
+function displayZoom(){
+ $('zoomValue').textContent=zoomPercent===100?'Default':zoomPercent+'%'
+}
+$('cameraZoom').onclick=()=>{
+ zoomPercent=zoomLevels[(zoomLevels.indexOf(zoomPercent)+1)%zoomLevels.length]
+ saved.set('cameraZoom',zoomPercent)
+ displayZoom()
+}
+displayZoom()
 function displayToggle(id,value,enabled){
  $(id).setAttribute('aria-pressed',String(enabled))
  $(value).textContent=enabled?'On':'Off'
@@ -691,25 +730,91 @@ $('weather').onchange=()=>{
  saved.set('weather',trialConditions.weather)
  $('weather').blur()
 }
-// Gymkhana Grid uses its own course, timing and records. No career damage or rewards.
+// Gymkhana uses its own course, timing and records. No career damage or rewards.
 let gym=false,gateIndex=0,coneHits=0,sectorDrift=0
 const cones=[],gates=[]
 // Two mirrored hairpins feed a transverse lane across the launch straights.
 const gridAxis=1600,turnRadius=255,turnY=540,crossY=1310,straightX=1120,startY=2400
-const eightRadius=165,crossover=[6,10,14]
-const gymKey='gymkhana-grid-eight-v1'
-const driftZones=[
+const eightRadius=165
+const gymCourses=[
+ {name:'Figure Eight',key:'gymkhana-grid-eight-v1',crossings:[6,10,14],
+  hint:'Loop left at gate 6, then switch right at gate 10.'},
+ {name:'Switchbacks',key:'gymkhana-switchbacks-v1',crossings:[],
+  hint:'Alternate right and left through four hairpins. Straighten up between turns.',
+  start:[400,2300],legs:[1700,1300,1300,1300,1400],turns:[2,-2,2,-2]},
+ {name:'Inward Spiral',key:'gymkhana-spiral-v1',crossings:[],
+  hint:'Follow five right turns toward the center. Start each drift early as the straights shorten.',
+  start:[300,2240],legs:[1650,2000,1120,1400,520,800],turns:[1,1,1,1,1]},
+ {name:'Staircase',key:'gymkhana-staircase-v1',crossings:[],
+  hint:'Link two left-right pairs. Release Drift between bends to line up the next gate.',
+  start:[2820,2300],legs:[350,580,300,660,250],turns:[-1,1,-1,1]},
+ {name:'Twin Peaks',key:'gymkhana-twin-peaks-v1',crossings:[],
+  hint:'Sweep right over the first crest, hook left around the center hairpin, then repeat the right sweep.',
+  start:[350,2250],legs:[1550,350,970,970,350,1550],turns:[1,1,-2,1,1]}
+]
+let gymIndex=0,driftZones=[],crossover=[]
+const figureEightZones=[
  {entry:1,exit:3,x:straightX-turnRadius,y:turnY},
  {entry:6,exit:10,x:gridAxis,y:crossY-eightRadius,direction:1},
  {entry:10,exit:14,x:gridAxis,y:crossY+eightRadius,direction:-1},
  {entry:17,exit:19,x:2*gridAxis-straightX+turnRadius,y:turnY}
 ]
+// Angles increase clockwise on the canvas. Store each painted arc in that order.
+function zoneArc(z){
+ if(z.radius)return z
+ return {radius:z.direction?eightRadius:turnRadius,start:z.direction?0:PI,
+  sweep:z.direction?2*PI:PI,half:z.direction?93:127}
+}
+function buildTurns(layout,section){
+ let [px,py]=layout.start,angle=-PI/2
+ const radius=300
+ driftZones=[]
+ let gate=0
+ for(const [i,length] of layout.legs.entries()){
+  const dx=length*cos(angle),dy=length*sin(angle)
+  section(length,t=>({x:px+t*dx,y:py+t*dy}))
+  px+=dx;py+=dy;gate++
+  const quarters=layout.turns[i]
+  if(!quarters)break
+  const sign=Math.sign(quarters),start=angle-sign*PI/2
+  const cx=px-radius*cos(start),cy=py-radius*sin(start)
+  const sweep=quarters*PI/2
+  driftZones.push({entry:gate,exit:gate+Math.abs(quarters),x:cx,y:cy,direction:-sign,
+   radius,start:Math.min(start,start+sweep),sweep:Math.abs(sweep),half:127})
+  for(let q=0;q<Math.abs(quarters);q++){
+   section(radius*PI/2,t=>{
+    const theta=start+sign*(q+t)*PI/2
+    return {x:cx+radius*cos(theta),y:cy+radius*sin(theta)}
+   })
+   gate++
+  }
+  angle+=sweep
+  px=cx+radius*cos(start+sweep);py=cy+radius*sin(start+sweep)
+ }
+ route.push({x:px,y:py})
+}
 function buildGrid(indices){
  function section(length,point){
   indices.push(route.length)
   const steps=Math.ceil(length/4)
   for(let i=0;i<steps;i++)route.push(point(i/steps))
  }
+ const layout=gymCourses[gymIndex]
+ crossover=layout.crossings
+ if(layout.turns){
+  buildTurns(layout,section)
+  indices.push(route.length-1)
+ }else{
+  driftZones=figureEightZones
+  buildEight(indices,section)
+ }
+ route.forEach((p,i)=>{
+  const prev=route[i-1]??p,next=route[i+1]??p
+  p.a=atan2(next.y-prev.y,next.x-prev.x)
+ })
+ for(const gate of crossover)route[indices[gate]].a=0
+}
+function buildEight(indices,section){
  const left=straightX-2*turnRadius,bend=300
  section(startY-turnY,t=>({x:straightX,y:startY-(startY-turnY)*t}))
  for(let part=0;part<2;part++)section(PI*turnRadius/2,t=>{
@@ -732,15 +837,9 @@ function buildGrid(indices){
  route.push({x:gridAxis,y:crossY})
  for(let i=outbound-1;i>=0;i--)route.push({x:2*gridAxis-route[i].x,y:route[i].y})
  for(const i of returnIndices)indices.push(route.length-1-i)
- // Use one shared gate line for the three passes through the crossover.
- route.forEach((p,i)=>{
-  const prev=route[i-1]??p,next=route[i+1]??p
-  p.a=atan2(next.y-prev.y,next.x-prev.x)
- })
- for(const gate of crossover)route[indices[gate]].a=0
 }
 function gymBest(){
- const pb=saved.get(gymKey,null)
+ const pb=saved.get(gymCourses[gymIndex].key,null)
  return pb&&valid(pb.id,fleet.length-1)&&Number.isFinite(pb.adjusted)&&Number.isFinite(pb.points)?pb:null
 }
 const adjustedTime=()=>clock+2*coneHits
@@ -756,7 +855,12 @@ function buildArena(c,indices){
  for(let n=1;n<indices.length;n++){
   const from=indices[n-1],length=indices[n]-from,steps=Math.round(length/20)
   // Leave both straight crossings and the shared apex free of stray cones.
-  if(n<=6){
+  if(!crossover.length){
+   for(let j=1;j<steps;j++){
+    const i=from+Math.round(j*length/steps)
+    for(const side of [-1,1])cones.push(at(i,side*135))
+   }
+  }else if(n<=6){
    for(let j=1;j<steps;j++){
     const i=from+Math.round(j*length/steps)
     for(const side of [-1,1]){
@@ -804,13 +908,13 @@ function paintArena(c,indices){
  }
  for(let i=0;i<35000;i++)rect(c,i%2?'#ffffff0d':'#10102020',random()*3200,random()*2500,4,2)
  for(const zone of driftZones){
-  const {x:cx,y:cy,direction}=zone,r=direction?eightRadius:turnRadius
-  const half=direction?93:127,size=direction?54:104
+  const {x:cx,y:cy}=zone,{radius:r,start,sweep,half}=zoneArc(zone)
+  const size=half===93?54:104
   dot(c,'#192537',cx,cy,size)
   dot(c,'#44db94',cx,cy,size*.94)
   dot(c,'#203d43',cx,cy,size*.8)
   for(const [radius,width,color] of [[r,half*2,'#9f54f459'],[r-half,5,'#cc90ff'],[r+half,5,'#cc90ff']]){
-   c.beginPath();c.arc(cx,cy,radius,direction?0:PI,2*PI)
+   c.beginPath();c.arc(cx,cy,radius,start,start+sweep)
    c.lineWidth=width;c.strokeStyle=color;c.stroke()
   }
  }
@@ -873,7 +977,9 @@ function updateHold(zone,prevX,prevY,dt){
  const px=prevX-zone.x,py=prevY-zone.y
  // The second lobe reverses direction. Only forward travel in the band counts.
  const turn=(zone.direction??1)*atan2(py*dx-px*dy,px*dx+py*dy)
- const onBand=zone.direction?Math.abs(r-eightRadius)<=93:dy<=0&&Math.abs(r-turnRadius)<=127
+ const arc=zoneArc(zone)
+ const offset=((atan2(dy,dx)-arc.start)%(2*PI)+2*PI)%(2*PI)
+ const onBand=offset<=arc.sweep&&Math.abs(r-arc.radius)<=arc.half
  if(onBand&&slide>0&&turn>0){
   heldDrift+=dt;sweep+=turn;driftGap=0
  }else if((driftGap+=dt)>driftGrace)clearHold()
@@ -948,7 +1054,7 @@ function finishGym(){
  $('gridPreview').hidden=true
  const adjusted=adjustedTime(),points=gymRating(score,adjusted),previous=gymBest()
  const record=!previous||points>previous.points
- if(record)saved.set(gymKey,{points,drift:score,time:clock,coneHits,adjusted,id:selected})
+ if(record)saved.set(gymCourses[gymIndex].key,{points,drift:score,time:clock,coneHits,adjusted,id:selected})
  $('gymHeading').textContent=record&&gymBest()?.points===points?'PERSONAL BEST':'COURSE CLEAR'
  $('gymDetails').textContent=formatScore(score)+' drift points · '+coneHits+' cones down'
  $('gymRules').textContent=clock.toFixed(3)+' s + '+2*coneHits+' s = '+adjusted.toFixed(3)+' s'
@@ -968,28 +1074,38 @@ function gridPreview(){
  for(const p of route)c.lineTo(p.x,p.y)
  c.lineWidth=36;c.strokeStyle='#75829c';c.stroke()
  for(const zone of driftZones){
-  c.beginPath();c.arc(zone.x,zone.y,zone.direction?eightRadius:turnRadius,zone.direction?0:PI,2*PI)
+  const {radius,start,sweep}=zoneArc(zone)
+  c.beginPath();c.arc(zone.x,zone.y,radius,start,start+sweep)
   c.lineWidth=88;c.strokeStyle='#ba78ff';c.stroke()
   dot(c,'#44db94',zone.x,zone.y,zone.direction?45:72)
  }
  c.font='bold 112px monospace';c.textAlign='center';c.textBaseline='middle'
  for(const [i,g] of gates.entries()){
   if(i===gates.length-1)break
-  if(i>=5&&i<=13)continue
+  if(crossover.length&&i>=5&&i<=13)continue
   dot(c,g.drift?'#d592ff':lime,g.x,g.y,103)
   c.fillStyle=ink;c.fillText(String(i+1),g.x,g.y)
  }
  c.fillStyle='white'
  c.fillText('START',route[0].x-40,route[0].y+65)
- c.fillText('FINISH',route.at(-1).x+40,route.at(-1).y+65)
+ const finish=route.at(-1)
+ c.fillText('FINISH',finish.x+40,finish.y+(sin(finish.a)<-.5?-65:65))
  c.restore()
 }
 function gymMenu(){
  champCar=selected;gym=true
- if(track!==0)build(0)
+ selectGym(0)
+}
+function selectGym(delta){
+ gymIndex=(gymIndex+delta+gymCourses.length)%gymCourses.length
+ const layout=gymCourses[gymIndex]
+ if(delta||track!==0)build(0)
+ $('gymName').textContent=layout.name
+ $('gymCount').textContent='COURSE '+(gymIndex+1)+' / '+gymCourses.length+' · '+gates.length+' GATES'
+ $('gridPreview').setAttribute('aria-label',layout.name+'. '+layout.hint)
  gridPreview()
- $('gymHeading').textContent='GYMKHANA GRID'
- $('gymDetails').textContent=`Drift for ${holdSeconds} s in each purple bend. Brief corrections are OK. Loop left at gate 6, then switch right at gate 10.`
+ $('gymHeading').textContent='GYMKHANA'
+ $('gymDetails').textContent=`Drift for ${holdSeconds} s in each purple bend. ${layout.hint}`
  $('gymRules').textContent='Each cone adds 2 s. Miss the hold? Circle back to the turn entrance.'
  $('gymResult').textContent='Score = (2,000 + drift points) × 40 ÷ total seconds. Bank up to 400 drift points per gate.'
  $('gymStart').textContent='Start run'
@@ -1000,6 +1116,8 @@ function gymLabels(){
  const pb=gymBest()
  $('gymPB').textContent=pb?'Best '+formatScore(pb.points)+' pts · '+pb.adjusted.toFixed(3)+' s · '+fleet[pb.id].name:'No personal best yet'
 }
+$('gymPrev').onclick=()=>selectGym(-1)
+$('gymNext').onclick=()=>selectGym(1)
 $('gymMode').onclick=gymMenu
 $('gymCar').onclick=()=>{selected=(selected+1)%3;gymLabels()}
 $('gymStart').onclick=()=>startRound()
@@ -1022,7 +1140,7 @@ function drawArena(c,project,w,h,zoom){
   c.restore()
   if(i<gateIndex||i>gateIndex+1)continue
   const entry=driftZones.some(z=>z.entry===i+1)
-  const label=i===5?'LEFT 6':i===9?'RIGHT 10':i===13?'EXIT 14':i===gates.length-1?'FINISH':(entry?'ENTER ':g.drift?'DRIFT ':'GATE ')+(i+1)
+  const label=crossover.includes(i+1)?(i===5?'LEFT 6':i===9?'RIGHT 10':'EXIT 14'):i===gates.length-1?'FINISH':(entry?'ENTER ':g.drift?'DRIFT ':'GATE ')+(i+1)
   c.save();c.translate(sx,sy-51);c.scale(1/zoom,1/zoom)
   c.font='bold 14px monospace';c.textAlign='center'
   rect(c,active?color:ink,-42,-14,84,24,4);c.fillStyle=active?ink:color;c.fillText(label,0,3)
@@ -1656,7 +1774,7 @@ function circuitBriefing(){
  $('locationName').textContent=circuits[career.round-1]
  $('forecast').textContent='3 LAPS · '+forecast()
  $('condition').textContent=needsRepair()?'Choose another car or repair this one in the garage.':current().damage+'% damage · '+money(career.cash)+' available'
- $('goal').textContent=career.champion?'MARATHON DRIFT  /  Championship won':career.round===10?'Win this race to claim the title':'Finish to advance • Win race 10 for the title'
+ $('goal').textContent=career.champion?'MARATHON DRIFT  /  Championship won':career.round===10?'Win this race to claim the title':'Finish in the top 3 to advance • Win race 10 for the title'
  $('race').disabled=needsRepair()
  $('race').textContent=needsRepair()?'REPAIR REQUIRED':(touchMode.matches?'':'SPACE / ')+(career.champion?'REMATCH':'START RACE')
 }
@@ -1720,7 +1838,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
   c.lineWidth=.09;c.strokeStyle=color;c.stroke()
  }
  // Map each graphic onto the panel before projecting it with the body.
- function graphic(surface){
+ function graphic(surface,sidePanel=false){
   const ink='#11132e',white='#fff9ec'
   const decal=(color,...vertices)=>face(color,...vertices.map(([u,v])=>surface(u/100,v/100)))
   if(wrap===1){
@@ -1732,20 +1850,49 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
     decal(ink,[u,5],[u+5,5],[u+23,96],[u+18,96])
    }
   }else if(wrap===2){
-   for(const [size,color] of [[1,ink],[.89,'#ff3827'],[.69,'#ffbd28'],[.48,white]]){
-    const flame=[[100,4],[76,8],[46,0],[63,23],[18,11],[38,34],[0,46],[40,53],[26,76],[66,62],[51,97],[82,78],[100,95]]
-    decal(color,...flame.map(([u,v])=>[100+(u-100)*size,50+(v-50)*size]))
+   // Flames rise from the sill on the doors and stream back from the nose on top.
+   const flamePoint=(u,v)=>point(sidePanel?surface(v/100,1-u/100):surface(u/100,v/100))
+   const tongues=sidePanel
+    ? [[18,60,-15,12],[34,93,-22,16],[47,64,-8,12],[60,100,-23,18],[75,77,-11,14],[87,96,-17,13]]
+    : [[13,65,5,13],[29,92,-4,17],[46,69,10,14],[59,100,-11,19],[75,72,-3,14],[88,83,8,12]]
+   // Draw each temperature band across the whole panel before adding hotter cores.
+   for(const [scale,color] of [[1,'#450d21'],[.94,'#dd1820'],[.77,'#ff590c'],[.56,'#ffbc13'],[.32,'#fff6ac']]){
+    c.beginPath()
+    for(const [base,length,bend,width] of tongues){
+     const h=length*scale,w=width*(.3+.7*scale),drift=bend*scale
+     const p=(t,offset)=>flamePoint(100-h*t,base+drift*t+w*offset)
+     c.moveTo(...p(0,-1))
+     c.bezierCurveTo(...p(.46,-1),...p(.43,.35),...p(1,0))
+     c.bezierCurveTo(...p(.78,.88),...p(.51,.18),...p(.36,.67))
+     c.bezierCurveTo(...p(.25,.99),...p(.1,.97),...p(0,1))
+     c.closePath()
+    }
+    c.fillStyle=color;c.fill()
+   }
+   const sparks=sidePanel?[[18,27],[8,51],[30,76],[16,91]]:[[14,10],[24,34],[8,70],[21,80]]
+   for(const [u,v] of sparks){
+    c.beginPath()
+    c.moveTo(...flamePoint(u-6,v-2))
+    c.lineTo(...flamePoint(u+2,v-3))
+    c.lineTo(...flamePoint(u+6,v+2))
+    c.lineTo(...flamePoint(u,v+3))
+    c.closePath();c.fillStyle='#ffbd28';c.fill()
+    c.strokeStyle='#b91c10';c.lineWidth=.16;c.stroke()
    }
   }else if(wrap===3){
-   decal(ink,[0,6],[58,24],[99,93],[40,70])
-   decal('#fe36af',[0,0],[64,37],[94,75],[54,54])
-   decal('#5bf5fc',[0,28],[59,60],[84,100],[48,74])
-   for(const [u,v,r] of [[24,66,26],[73,24,19],[46,48,48]]){
-    for(const [scale,color] of [[1,ink],[.78,white],[.43,'#ba62ff']]){
+   // Side panels are long and shallow. Give the doors their own star trail.
+   const pink='#ff36a7',cyan='#55f5ff',violet='#ae55ff'
+   const stars=sidePanel
+    ? [[50,50,48,pink],[65,60,34,cyan],[37,39,28,violet],[76,35,20,pink],[27,66,17,cyan],[18,43,10,white],[85,65,12,white]]
+    : [[48,49,43,pink],[81,79,18,cyan],[17,19,16,violet],[14,77,10,cyan],[83,17,12,white],[49,91,6,white]]
+   for(const [u,v,r,accent] of stars){
+    const layers=r>=25?[[1,ink],[.85,white],[.69,accent],[.38,white]]:[[1,ink],[.74,accent]]
+    for(const [scale,color] of layers){
      const star=[]
-     for(let i=0;i<8;i++){
-      const a=i*PI/4,d=r*scale*(i%2?.27:1)
-      star.push([u+d*(.33*cos(a)+.14*sin(a)),v+d*sin(a)])
+     for(let i=0;i<10;i++){
+      const angle=i*PI/5+(sidePanel?1.35:0)
+      const d=r*scale*(i%2?.45:1)
+      star.push([u+d*cos(angle)*(sidePanel?.21:1),v+d*sin(angle)])
      }
      decal(color,...star)
     }
@@ -1825,7 +1972,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
  panel(tail,nose,2,panda?7:3,dark)
  panel(tail,nose,10,11,paint)
  panel(-8,11,4,10,'#00000020')
- if(wrap)graphic((u,v)=>[-19+39*u,side*width,4.9+6*v])
+ if(wrap)graphic((u,v)=>[-19+39*u,side*width,4.9+6*v],true)
  panel(-8,-5,9,9.6,dark)
  const endX=front>0?nose:tail
  end(endX,-width,width,2,11,shade)
@@ -2700,15 +2847,18 @@ function drawMinimap(c,w,h,mobile,racers){
  c.restore()
 }
 function raceCamera(w,h,mobile,speed){
- const base=Math.max(.52,Math.min(w/760,h/540))
- if(!mobile)return {zoom:base,centerY:h*.54,lead:speed*.24}
+ // Keep look-ahead stable in screen pixels as the scene grows.
+ const factor=zoomPercent/100
+ const base=Math.max(.52,Math.min(w/760,h/540))*factor
+ const lead=speed*.24/factor
+ if(!mobile)return {zoom:base,centerY:h*.54,lead}
  const portrait=h>=w
  const zoom=base*(portrait?1.6:1.4)
  // Limit look-ahead in screen pixels so the car stays clear of the stick.
  const padWidth=10+3*Math.max(43,Math.min(w*.16,h*.19,80))
  const sideRoom=portrait?w*.19:Math.max(0,w/2-padWidth-40*zoom)
  const maxLead=Math.min(sideRoom,h*.12/tilt)/zoom
- return {zoom,centerY:h*(portrait?.46:.5),lead:Math.sign(speed)*Math.min(Math.abs(speed)*.24,maxLead)}
+ return {zoom,centerY:h*(portrait?.46:.5),lead:Math.sign(speed)*Math.min(Math.abs(lead),maxLead)}
 }
 function syncNight(){
  const night=trialConditions.night
@@ -2846,6 +2996,7 @@ function draw(){
  const c=ctx,w=canvas.width,h=canvas.height,title=state==='title'
  roadAudio()
  if(state==='intro'||state==='finale'){cinematic(c,w,h);return}
+ $('speed').textContent=formatSpeed(v)
  $('rank').textContent=trial?stamp(ticks):'P'+place+' / 4'
  $('lap').textContent='R'+track+'  LAP '+Math.min(3,Math.max(1,1+Math.floor(progress/N)))+' / 3'
  if(trial)$('lap').textContent=ghost?'PB '+stamp(ghost.ticks):'TIME TRIAL'
@@ -2929,14 +3080,15 @@ function draw(){
   }
   c.font='bold 13px monospace';c.fillStyle=purple?'#d592ff':lime
   const turnCue=zone?.direction===1?'LEFT ':zone?.direction===-1?'RIGHT ':'HOLD '
-  const cue=gateIndex===5?'LOOP LEFT':gateIndex===9?'SWITCH RIGHT':gateIndex===13?'EXIT STRAIGHT':null
+  const cue=!crossover.length?null:gateIndex===5?'LOOP LEFT':gateIndex===9?'SWITCH RIGHT':gateIndex===13?'EXIT STRAIGHT':null
   const instruction=zone?(meter>=1?(cue??'DRIFT CLEAR'):turnCue+Math.floor(meter*100)+'%'):cue??(purple?'ENTER DRIFT':gateIndex===gates.length-1?'FINISH':'PASS THROUGH')
   c.fillText(behind?'CIRCLE BACK':instruction,16,panelTop+18)
-  c.fillStyle='#ffab68';c.fillText(coneHits+' CONES  +'+2*coneHits+' s',16,mobile?78:102)
+  c.fillStyle='#ffab68'
+  c.fillText(coneHits+' CONES  +'+2*coneHits+' s',16,panelTop+36)
  }else if(mobile){
   rect(c,ink,7,42,137,44,6)
   c.fillStyle=color;c.font='bold 12px monospace'
-  c.fillText('DMG '+damage+'%  '+Math.round(Math.abs(v)*.32)+' km/h',13,61)
+  c.fillText('DMG '+damage+'%',13,61)
   rect(c,'#42485b',13,69,124,8)
   rect(c,color,13,69,124*damage/100,8)
  }else{
@@ -2948,7 +3100,6 @@ function draw(){
  }
  drawMinimap(c,w,h,mobile,racers)
  c.fillStyle='white';c.font='bold 17px monospace'
- if(!mobile){rect(c,ink,12,h-54,124,42,5);c.fillText(Math.round(Math.abs(v)*.32)+' KM/H',27,h-27)}
  const wrong=!gym&&cos(at(progress).a-heading)*Math.sign(v)<-.4
  const launching=perfectLaunch&&clock<=boostDuration
  const label=count>0?Math.ceil(count):launching?'Perfect Launch!':clock<.65?'GO!':gym&&flash>0&&(notice==='CONE +2 s'||notice?.startsWith('RETRY FROM'))?notice:wrong?'WRONG WAY':combo?'DRIFT +'+Math.round(combo):flash>0?notice:''
@@ -3010,10 +3161,14 @@ function endRound(won, { title, detail } = {}) {
   if(track===10&&won)stats.titles++
   saved.set('stats-v1',stats)
   career.cash+=cash
-  if(damage<100&&track<10)career.round++
+  const advanced=damage<100&&track<10&&place<=3
+  if(advanced)career.round++
   if(track===10&&won)career.champion=true
   saveCareer()
-  const outcome=damage===100?'Retry race '+track:track<10?'Next up · '+circuits[track]+' · '+forecast():won?'Championship won':'Finish first to claim the title'
+  const outcome=damage===100?'Retry race '+track
+    :advanced?'Next up · '+circuits[track]+' · '+forecast()
+    :track<10?'Retry race '+track+' · Top 3 required'
+    :won?'Championship won':'Finish first to claim the title'
   $('payout').textContent='+'+money(cash)+'   /   '+damage+'% damage   /   '+outcome
   // A first round that scored nothing sets no best worth cheering.
   const isBest = damage<100 && (BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0));
@@ -3027,7 +3182,6 @@ function endRound(won, { title, detail } = {}) {
   }else show(won?'won':'over')
 }
 
-for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
 
 // The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
 const STEP = 1 / 120; let lastTime=performance.now();
@@ -3050,6 +3204,7 @@ function frame() {
   } else if(state==='gymMenu'){
     if(wasPressed('pause'))show('title')
     else if(wasPressed('action'))startRound()
+    else if(wasPressed('up')||wasPressed('down'))selectGym(wasPressed('up')?-1:1)
     else if(wasPressed('left')||wasPressed('right')){
      selected=(selected+(wasPressed('left')?2:1))%3;gymLabels()
     }
@@ -3100,7 +3255,6 @@ function frame() {
     else if(_pressed.has('Digit3'))buy(2)
   } else if (state === 'paused') {
     if (wasPressed('pause')) show('playing');
-    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
   } else if (wasPressed('pause')) {
     show('paused');
   } else {

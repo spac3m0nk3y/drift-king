@@ -7,6 +7,19 @@ const localStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.s
 const innerWidth=1280, innerHeight=720, location={hash:'#seed=1'}, addEventListener=noop, requestAnimationFrame=noop
 const source=require('node:fs').readFileSync(__dirname+'/index.html','utf8').split('<script type="module">')[1].split('</script>')[0]
 eval(source+`
+assert.equal(formatSpeed(500),'160 km/h')
+$('speedUnits').onclick()
+assert.equal(saved.get('speedUnit'),'mph')
+assert.equal(formatSpeed(-500),'99 mph')
+assert.equal($('engineBenefit').textContent,'+40 power and +5 mph per level')
+$('speedUnits').onclick()
+assert.equal(saved.get('speedUnit'),'km/h')
+assert.equal(formatSpeed(0),'0 km/h')
+const drawFrame=draw
+draw=function(...args){
+ drawFrame(...args)
+ if(state==='playing')assert.equal($('speed').textContent,formatSpeed(v))
+}
 // Every model has two rear-facing mirror panes, with housings facing forward.
 for(let id=0;id<3;id++)for(const angle of [.65,PI-.65,-.65,PI+.65]){
  const panes=[]
@@ -256,6 +269,29 @@ for(let i=0;i<3;i++)buy(2)
 assert.deepEqual(tuning(),{...before,drift:1.75})
 startRound();place=2;endRound(false,{})
 assert(!career.champion);assert.equal(career.round,10)
+for(const rank of [3,4]){
+ startRound();place=rank;endRound(false)
+ assert(!career.champion)
+ assert.equal($('nextRace').textContent,'Retry race')
+}
+career=freshCareer()
+career.round=9
+startRound()
+const stageForecast=forecast()
+place=4;endRound(false)
+assert.equal(saved.get('championship',null).round,9)
+assert.equal($('nextRace').textContent,'Retry race')
+assert.match($('payout').textContent,/Top 3 required/)
+$('nextRace').onclick()
+assert.equal(track,9)
+assert.equal(forecast(),stageForecast)
+place=3;endRound(false)
+assert.equal(career.round,10)
+assert.equal($('nextRace').textContent,'Next race')
+$('nextRace').onclick()
+place=1;endRound(true)
+assert(career.champion)
+assert.equal(state,'finale')
 console.log('Economy, upgrades, repairs and title eligibility passed')
 career=freshCareer()
 for(const model of fleet)for(let engine=0;engine<=3;engine++){
@@ -495,20 +531,26 @@ assert($('touch').hidden&&!isHeld('up'))
 assert(!zoomBlocked('gesturestart')&&!zoomBlocked('touchstart')&&!zoomBlocked('touchmove',2))
 $('resume').onclick()
 assert.equal(state,'playing')
-for(const [width,height] of [[390,844],[844,390],[320,568],[568,320],[430,932],[932,430]]){
- const desktop=raceCamera(width,height,false,640)
- const camera=raceCamera(width,height,true,640)
- assert.equal(desktop.zoom,Math.max(.52,Math.min(width/760,height/540)))
- assert(camera.zoom>=desktop.zoom*1.39)
- assert.equal(raceCamera(width,height,true,0).lead,0)
- assert(raceCamera(width,height,true,-148).lead<0)
- const pad=3*Math.max(43,Math.min(width*.16,height*.19,80))
- const reach=camera.lead*camera.zoom
- assert(width/2-reach>40*camera.zoom)
- if(width>height)assert(width/2-reach>=pad+10+39*camera.zoom)
- else assert(camera.centerY+reach*tilt+40*camera.zoom<height-pad-12)
- canvas.width=width;canvas.height=height;draw()
+for(const percent of [100,120,150]){
+ assert.equal($('zoomValue').textContent,percent===100?'Default':percent+'%')
+ assert.equal(saved.get('cameraZoom',100),percent)
+ for(const [width,height] of [[390,844],[844,390],[320,568],[568,320],[430,932],[932,430]]){
+  const desktop=raceCamera(width,height,false,640)
+  const camera=raceCamera(width,height,true,640)
+  assert.equal(desktop.zoom,Math.max(.52,Math.min(width/760,height/540))*(percent/100))
+  assert(camera.zoom>=desktop.zoom*1.39)
+  assert.equal(raceCamera(width,height,true,0).lead,0)
+  assert(raceCamera(width,height,true,-148).lead<0)
+  const pad=3*Math.max(43,Math.min(width*.16,height*.19,80))
+  const reach=camera.lead*camera.zoom
+  assert(width/2-reach>40*camera.zoom)
+  if(width>height)assert(width/2-reach>=pad+10+39*camera.zoom)
+  else assert(camera.centerY+reach*tilt+40*camera.zoom<height-pad-12)
+  canvas.width=width;canvas.height=height;draw()
+ }
+ $('cameraZoom').onclick()
 }
+assert.equal(saved.get('cameraZoom'),100)
 suspend()
 assert.equal(state,'paused')
 console.log('Multitouch, cancellation, recovery and pause checks passed')
@@ -833,6 +875,8 @@ $('gymMode').onclick()
 assert.equal(state,'gymMenu')
 $('gymStart').onclick()
 assert.equal(gates.length,20)
+draw()
+assert.equal($('speed').textContent,formatSpeed(v))
 // Simulate losing the cached pavement during the first purple bend.
 {
  const cone=cones[0]
@@ -854,7 +898,7 @@ for(const i of [9,13]){
  assert.equal(gates[i].x,gates[5].x)
  assert.equal(gates[i].y,gates[5].y)
 }
-assert.equal($('gymHeading').textContent,'GYMKHANA GRID')
+assert.equal($('gymHeading').textContent,'GYMKHANA')
 for(const [i,p] of route.entries()){
  const loop=driftZones.find(z=>z.direction&&i>=gates[z.entry-1].pos&&i<=gates[z.exit-1].pos)
  const opposite=route[loop?gates[loop.entry-1].pos+gates[loop.exit-1].pos-i:N-1-i]
@@ -946,25 +990,42 @@ for(const loop of driftZones.filter(z=>z.direction)){
 }
 assert(gymRating(400,16)>gymRating(200,16))
 assert(gymRating(400,16)>gymRating(400,18))
-for(let id=0;id<3;id++){
- selected=id;startRound();_held.clear()
- assert(cones.every(c=>!c.down&&c.x===c.homeX&&c.y===c.homeY)&&coneHits===0&&gateIndex===0)
- _held.set('w','w')
- for(let i=0;i<4800&&state==='playing';i++){
-  const p=at(progress+62),delta=atan2(p.y-y,p.x-x)-a
-  _held.delete('turn')
-  if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
-  if(driftZones.some(z=>progress>=gates[z.entry-1].pos-20&&progress<gates[z.exit-1].pos-8))_held.set('brake','Space')
-  else _held.delete('brake')
-  update(STEP)
+for(const gateCount of [20,13,11,9,12]){
+ if(gateCount!==20){
+  $('gymNext').onclick()
+  assert.equal(gymBest(),null)
  }
- assert.equal(state,'gymMenu')
- assert.equal(gateIndex,20)
- assert.equal(coneHits,0)
- assert(clock<30&&score>0)
- assert(gymBest().points>=gymRating(score,clock))
- console.log(fleet[id].name,'Gymkhana Grid clean time',clock.toFixed(3),'drift',score)
+ assert.equal(gates.length,gateCount)
+ assert([...route,...cones].every(p=>p.x>=32&&p.x<=3168&&p.y>=32&&p.y<=2468))
+ for(let id=0;id<3;id++){
+  selected=id;startRound();_held.clear()
+  assert(cones.every(c=>!c.down&&c.x===c.homeX&&c.y===c.homeY)&&coneHits===0&&gateIndex===0)
+  _held.set('w','w')
+  for(let i=0;i<4800&&state==='playing';i++){
+   const p=at(progress+62),delta=atan2(p.y-y,p.x-x)-a
+   _held.delete('turn')
+   if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')
+   if(driftZones.some(z=>progress>=gates[z.entry-1].pos-20&&progress<gates[z.exit-1].pos-8))_held.set('brake','Space')
+   else _held.delete('brake')
+   update(STEP)
+  }
+  assert.equal(state,'gymMenu')
+  assert.equal(gateIndex,gateCount)
+  assert.equal(coneHits,0)
+  assert(clock<30&&score>0)
+  assert(gymBest().points>=gymRating(score,clock))
+  console.log(fleet[id].name,gymCourses[gymIndex].name,'clean time',clock.toFixed(3),'drift',score)
+ }
 }
+$('gymNext').onclick()
+assert.equal(gymIndex,0)
+const originalBest=gymBest()
+assert(originalBest)
+$('gymPrev').onclick()
+assert.equal($('gymName').textContent,'Twin Peaks')
+assert.equal(gates.length,12)
+$('gymNext').onclick()
+assert.deepEqual(gymBest(),originalBest)
 $('gymExit').onclick()
 assert(!gym&&!trial)
 assert.equal(JSON.stringify(career),beforeGym)
