@@ -404,22 +404,63 @@ assert(zoomBlocked('gesturestart')&&zoomBlocked('gesturechange'))
 assert(zoomBlocked('touchstart')&&zoomBlocked('touchmove',2))
 assert(!zoomBlocked('touchstart',1,true)&&!zoomBlocked('touchmove'))
 const finger=(pointerId,clientX=0,clientY=0)=>({pointerId,clientX,clientY,preventDefault:noop})
-for(const key of ['steer','drift','gas']){
+for(const key of ['steer','drift','gas','brake']){
  $(key).setPointerCapture=noop
  $(key).hasPointerCapture=()=>true
 }
 $('steer').getBoundingClientRect=()=>({left:0,top:0,width:150,height:150})
 assert($('gas').hidden)
-showGasButton(true)
+for(const mode of [false,true]){
+ assert.equal(digital,mode)
+ for(const gas of [false,true])for(const brake of [false,true]){
+  if($('gas').hidden===gas)$('gasButton').onclick()
+  if($('brake').hidden===brake)$('brakeButton').onclick()
+  moveStick(40,-50,50)
+  assert(isHeld('right')&&isHeld('up')===!gas)
+  moveStick(-40,50,50)
+  assert(isHeld('left')&&isHeld('down')===!brake)
+  assert.equal(brakeLightsOn(80),!brake)
+ }
+ moveStick(0,0,50)
+ $('gasButton').onclick()
+ $('brakeButton').onclick()
+ $('steering').onclick()
+}
+$('gasButton').onclick()
 assert(!$('gas').hidden)
 $('gas').onpointerdown(finger(8))
-$('steer').onpointerdown(finger(9,100,75))
+$('steer').onpointerdown(finger(9,100,20))
 assert.equal(strength('up'),1)
 assert(strength('right')>0&&strength('right')<1)
 $('gas').onpointercancel(finger(8))
 assert(!isHeld('up')&&isHeld('right'))
 $('steer').onpointerup(finger(9))
-showGasButton(false)
+$('steering').onclick()
+$('brakeButton').onclick()
+assert(!$('brake').hidden&&!$('gas').hidden&&saved.get('dpad'))
+$('steer').onpointerdown(finger(10,110,40))
+assert.equal(strength('right'),1)
+assert.equal(strength('up'),0)
+$('steer').onpointermove(finger(10,20,125))
+assert.equal(strength('down'),0)
+$('brake').onpointerdown(finger(11))
+assert(brakeLightsOn(80)&&!brakeLightsOn(0)&&!brakeLightsOn(-30))
+for(const braking of [false,true]){
+ let lights=0
+ const view=Object.create(context)
+ view.fill=function(){if(this.fillStyle==='#fff1cc')lights++}
+ car(view,-PI/2,0,'white','gray',.5,0,null,0,0,braking)
+ assert.equal(lights,braking?2:0)
+}
+$('drift').onpointerdown(finger(12))
+assert(isHeld('left')&&!isHeld('up')&&isHeld('down')&&isHeld('action'))
+releaseTouches()
+assert(!isHeld('left')&&!isHeld('down')&&!isHeld('action'))
+assert(!brakeLightsOn(80))
+$('gasButton').onclick()
+assert($('gas').hidden&&!$('brake').hidden)
+$('brakeButton').onclick()
+$('steering').onclick()
 $('drift').onpointerdown(finger(2))
 assert(isHeld('action')&&!isHeld('up'))
 $('steer').onpointerdown(finger(1,75,22))
@@ -554,6 +595,17 @@ car=renderCar
 assert.deepEqual(appearance,[3,5])
 _held.set('w','w')
 for(let i=0;i<8000&&state==='playing';i++){
+ if(i===600){
+  // A restored map starts blank in the middle of a timed lap.
+  assert(ticks>0)
+  const snapshot=()=>JSON.stringify([x,y,v,progress,ticks,replay,_seed])
+  const before=snapshot(),stroke=context.stroke
+  let road=false
+  context.stroke=()=>{if(context.lineWidth===232&&context.strokeStyle==='#292e42')road=true}
+  try{map.oncontextrestored()}finally{context.stroke=stroke}
+  assert(road)
+  assert.equal(snapshot(),before)
+ }
  const p=at(progress+30),delta=atan2(p.y-y,p.x-x)-a
  _held.delete('turn')
  if(Math.abs(sin(delta))>.04)_held.set('turn',sin(delta)>0?'d':'a')

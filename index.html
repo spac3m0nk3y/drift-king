@@ -143,22 +143,34 @@ body:has(#stats.show) #hud{display:none}
 @media(any-pointer:coarse){
  #steer{position:absolute;bottom:14px;left:14px;width:clamp(128px,min(46vw,50vh),210px);aspect-ratio:1;border-radius:50%;touch-action:none;background:radial-gradient(circle,#10132799 45%,#101327dc 46%);box-shadow:inset 0 0 0 2px #ffffff60;display:grid;place-items:center}
  #steer::before,#steer::after{position:absolute;color:white;font:bold 11px monospace;letter-spacing:1px;pointer-events:none}
+ #touch:has(#gas:not([hidden])) #upPad, #touch:has(#gas:not([hidden])) #steer::before,
+ #touch:has(#brake:not([hidden])) #downPad, #touch:has(#brake:not([hidden])) #steer::after{display:none}
  #steer::before{content:"GAS";top:8%}
  #steer::after{content:"BRAKE";bottom:8%}
  #stick{width:34%;aspect-ratio:1;border-radius:50%;background:var(--lime);box-shadow:inset 0 0 0 4px #10132755,0 4px 10px #0007;pointer-events:none;z-index:1}
  #touch{--pedal:clamp(90px,25vw,125px)}
- #touch:has(#gas:not([hidden])){--pedal:min(clamp(90px,25vw,125px),calc(50vh - 66px))}
  #touch button#gas{bottom:calc(36px + var(--pedal));background:var(--lime);color:#101327}
- #touch :is(#drift,#gas){position:absolute;bottom:24px;right:16px;width:var(--pedal);height:var(--pedal);border-radius:50%;border:3px solid var(--lime);color:var(--lime);padding:0;font-size:14px}
+ #touch :is(#drift,#gas,#brake){position:absolute;bottom:24px;right:16px;width:var(--pedal);height:var(--pedal);border-radius:50%;border:3px solid var(--lime);color:var(--lime);padding:0;font-size:14px}
 }
-#title #audioToggle,:is(#title,#paused) .gas-toggle,:is(#title,#paused) button.fullscreen{position:fixed;right:12px;top:12px;background:#151933;color:white;padding:10px 14px;margin:0;font-size:13px}
-#title .gas-toggle{right:120px}
-#paused button.gas-toggle{left:12px;right:auto}
-:is(#title,#paused) .gas-toggle{display:none;border:1px solid #ffffff65;cursor:pointer;font:bold 13px monospace}
+#settings{width:min(80vw,360px);padding:18px;background:#101526;color:white;border:1px solid #57627a;border-top:4px solid var(--lime);font:bold 15px monospace}
+#settings::backdrop{background:#060918cf}
+#settings h2{margin:0 0 12px;font:italic 900 28px Arial}
+#settings button{display:flex;justify-content:space-between;width:100%;background:#242d45;color:white;border:none;padding:12px;margin:5px 0;font:inherit;cursor:pointer}
+#settings button b{color:var(--lime)}
+#settings p{font:13px monospace;color:#bdc7df}
+#settings #done{background:var(--lime);color:#101526;justify-content:center}
+:is(#title,#paused) button.settings-open,:is(#title,#paused) button.fullscreen{position:fixed;right:12px;top:12px;background:#151933;color:white;padding:10px 14px;margin:0;font:bold 13px monospace;cursor:pointer;border:1px solid #ffffff65}
 @media(any-pointer:coarse){
- :is(#title,#paused) .gas-toggle{display:block}
- :is(#title,#paused) .gas-toggle[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+ #steer.digital{border-radius:18%;background:#101327bd}
+ #steer.digital::before,#steer.digital::after,#steer.digital #stick{display:none}
+ #steer.digital #pad{display:grid;width:100%;height:100%;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);pointer-events:none}
+ #pad span{display:grid;place-items:center;background:#28324d;border-radius:20%;color:white;font:bold 11px monospace}
+ #pad .active{background:var(--lime);color:#101327}
+ #touch:has(#gas:not([hidden]),#brake:not([hidden])){--pedal:min(19.5vw,calc(50vh - 66px),116px)}
+ #touch button#brake{color:#ff947f;border-color:currentColor;right:calc(26px + var(--pedal))}
+ #touch:has(#gas[hidden]) button#brake{right:16px;bottom:calc(36px + var(--pedal))}
 }
+#pad{display:none}
 :is(#title,#paused) button.fullscreen{border:0;cursor:pointer;font:bold 13px monospace;transform:skew(-9deg)}
 :is(#title,#paused) button.fullscreen{top:auto;bottom:12px}
 :is(#title,#paused) button.fullscreen[hidden]{display:none}
@@ -244,9 +256,12 @@ body:has(#gymMenu.show) #hud{display:none}
 <canvas id="road"></canvas>
 <div id="touch" hidden>
  <div id="tools"><button id="recover">Reset car</button><button id="pause">Pause</button></div>
- <div id="steer" role="group" aria-label="Driving stick. Up for gas, down to brake or reverse, left and right to steer."><span id="stick"></span></div>
+ <div id="steer" role="group" aria-label="Driving stick. Up for gas, down to brake or reverse, left and right to steer."><span id="stick"></span><span id="pad" aria-hidden="true">
+ <span id="upPad" style="grid-area:1/2">▲ GAS</span><span id="leftPad" style="grid-area:2/1">◀</span>
+ <span id="rightPad" style="grid-area:2/3">▶</span><span id="downPad" style="grid-area:3/2">BRAKE ▼</span></span></div>
  <button id="gas" hidden>GAS</button>
- <button id="drift">HAND<br>BRAKE</button>
+ <button id="brake" hidden>BRAKE</button>
+ <button id="drift">DRIFT</button>
 </div>
 <div id="hud"><b id="rank"></b><span id="lap"></span><span>DRIFT <b id="score"></b></span><span>BEST <span id="best"></span></span></div>
 <section id="intro" class="screen show cinematic"><div>
@@ -297,12 +312,22 @@ body:has(#gymMenu.show) #hud{display:none}
 <button id="openGarage">GARAGE</button> <button id="timeMode">TIME TRIAL</button>
 <button id="gymMode">GYMKHANA GRID</button>
 <button id="openStats">CAREER STATS</button></div>
-<span id="version">v1.0.0</span>
-<button class="gas-toggle">Gas button off</button>
+<span id="version">v1.0.7</span>
+<button class="settings-open">Settings</button>
 <button class="fullscreen" hidden>Full screen</button>
-<button id="audioToggle">Sound on</button>
-<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p>Stick up to accelerate · Down to brake or reverse</p><p>Move sideways to steer · Hold handbrake to drift.</p></div>
+
+<div class="desktop"><p>WASD / ARROWS　 DRIVE</p><p>SPACE　 HANDBRAKE　　 ?　 HELP</p></div><div class="mobile"><p id="pedalHint"></p><p>Move sideways to steer · Hold Drift to slide.</p></div>
 </div></div>
+<dialog id="settings" aria-labelledby="settingsHeading">
+<h2 id="settingsHeading">SETTINGS</h2>
+<button id="audioToggle">Sound <b id="soundValue"></b></button>
+<p>TOUCH CONTROLS</p>
+<button id="steering">Left control <b id="steeringValue"></b></button>
+<button id="gasButton">Gas button <b id="gasValue"></b></button>
+<button id="brakeButton">Brake button <b id="brakeValue"></b></button>
+<p>Each enabled pedal moves that action from the left control to the right. Drift is always on the right.</p>
+<button id="done">Done</button>
+</dialog>
 <section id="stats" class="screen"><div>
 <button id="closeStats">Back</button><h1>CAREER <b>STATS</b></h1>
 <dl id="totals"></dl>
@@ -357,7 +382,7 @@ body:has(#gymMenu.show) #hud{display:none}
 <button id="fitWheel"></button> <button id="wheelBack">Garage</button>
 </div></section>
 <div id="paused" class="screen"><div>
-  <button class="gas-toggle">Gas button off</button>
+  <button class="settings-open">Settings</button>
 <button class="fullscreen" hidden>Full screen</button>
 <h1>PAUSED</h1>
   <button id="resume">Resume</button><button id="quit">Abandon race</button><p class="desktop">Esc to resume</p>
@@ -456,8 +481,8 @@ const strength=action=>[..._held.values()].some(key=>ACTIONS[action].includes(ke
 const isHeld=action=>strength(action)>0
 const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
 addEventListener('keydown', event => {
-  if(event.target===$('weather'))return
-  if((event.key==='Enter' || (event.code==='Space' && event.target.matches?.('.fullscreen'))) && event.target.closest?.('button')){
+  if($('settings').open || event.target===$('weather'))return
+  if((event.key==='Enter' || (event.code==='Space' && event.target.matches?.('.fullscreen,.settings-open'))) && event.target.closest?.('button')){
     if(event.repeat)event.preventDefault()
     return
   }
@@ -526,22 +551,58 @@ function preventRaceZoom(event){
 for(const type of ['gesturestart','gesturechange','touchstart','touchmove']){
  addEventListener(type,preventRaceZoom,{capture:true,passive:false})
 }
-const gasToggles=document.querySelectorAll('.gas-toggle')
-function showGasButton(enabled){
- $('gas').hidden=!enabled
- for(const button of gasToggles){
-  button.textContent=enabled?'Gas button on':'Gas button off'
-  button.setAttribute('aria-pressed',String(enabled))
+for(const button of document.querySelectorAll('.settings-open')){
+ button.onclick=()=>$('settings').showModal()
+}
+$('done').onclick=()=>$('settings').close()
+function displayToggle(id,value,enabled){
+ $(id).setAttribute('aria-pressed',String(enabled))
+ $(value).textContent=enabled?'On':'Off'
+}
+for(const pedal of ['gas','brake']){
+ const key=pedal+'Button'
+ function display(enabled){
+  $(pedal).hidden=!enabled
+  displayToggle(key,pedal+'Value',enabled)
+ }
+ display(saved.get(key,false)===true)
+ $(key).onclick=()=>{
+  const enabled=$(pedal).hidden
+  display(enabled)
+  saved.set(key,enabled)
+  displaySteering()
  }
 }
-showGasButton(saved.get('gasButton',false)===true)
-for(const button of gasToggles)button.onclick=()=>{
- const enabled=$('gas').hidden
- showGasButton(enabled)
- saved.set('gasButton',enabled)
+let digital=saved.get('dpad',false)===true
+function displaySteering(){
+ $('steeringValue').textContent=digital?'D-pad':'Analog'
+ $('steer').classList.toggle('digital',digital)
+ const gas=$('gas').hidden?'Up to accelerate':'Gas to accelerate'
+ const brake=$('brake').hidden?'Down to brake or reverse':'Brake to slow or reverse'
+ $('pedalHint').textContent=gas+' · '+brake
+ $('steer').setAttribute('aria-label',[
+  digital?'D-pad':'Analog stick','Left and right to steer',
+  $('gas').hidden && gas,$('brake').hidden && brake
+ ].filter(Boolean).join('. '))
+}
+displaySteering()
+$('steering').onclick=()=>{
+ digital=!digital
+ saved.set('dpad',digital)
+ displaySteering()
 }
 const pointers=new Map()
 function moveStick(dx,dy,radius){
+ if((dy<0 && !$('gas').hidden) || (dy>0 && !$('brake').hidden))dy=0
+ if(digital){
+  const threshold=Math.max(radius*.3,Math.hypot(dx,dy)*.38)
+  analog.left=Number(dx < -threshold);analog.right=Number(dx > threshold)
+  analog.up=Number(dy < -threshold);analog.down=Number(dy > threshold)
+  for(const direction of ['left','right','up','down']){
+   $(direction+'Pad').classList.toggle('active',!!analog[direction])
+  }
+  return
+ }
  const distance=Math.hypot(dx,dy)
  const scale=1/Math.max(radius,distance)
  $('stick').style.transform='translate('+dx*scale*radius+'px,'+dy*scale*radius+'px)'
@@ -561,7 +622,7 @@ function releaseControl(name){
 function releaseTouches(){
  for(const name of pointers.keys())releaseControl(name)
 }
-for(const name of ['steer','drift','gas']){
+for(const name of ['steer','drift','gas','brake']){
  const button=$(name)
  function read(e){
   const r=button.getBoundingClientRect()
@@ -574,7 +635,7 @@ for(const name of ['steer','drift','gas']){
   pointers.set(name,e.pointerId)
   if(name==='steer')read(e)
   else{
-   _held.set('touch-'+name,name==='gas'?'ArrowUp':'Space')
+   _held.set('touch-'+name,name==='gas'?'ArrowUp':name==='brake'?'ArrowDown':'Space')
    button.setAttribute('aria-pressed','true')
   }
  }
@@ -716,14 +777,17 @@ function buildArena(c,indices){
   }
  }
  for(const cone of cones){cone.homeX=cone.x;cone.homeY=cone.y}
- const arenaSeed=_seed
- paintArena(c,indices)
+ cacheScenery(()=>paintArena(c,indices))
+}
+function cacheScenery(paint){
+ const scenerySeed=_seed
  // A restored canvas is blank. Repaint only the scenery, preserving the run.
  map.oncontextrestored=()=>{
   const liveSeed=_seed
-  _seed=arenaSeed
-  try{paintArena(c,indices)}finally{_seed=liveSeed}
+  _seed=scenerySeed
+  try{paint()}finally{_seed=liveSeed}
  }
+ paint()
 }
 function paintArena(c,indices){
  // Parking bays, drive aisles and faded pavement markings, with no track walls.
@@ -1027,6 +1091,9 @@ function build(round=career.round){
  map.width=3200;map.height=2500
  const c=map.getContext('2d')
  if(round===0)return buildArena(c,indices)
+ cacheScenery(()=>paintCircuit(c,snow,rain))
+}
+function paintCircuit(c,snow,rain){
  rect(c,snow?'#c5d9e9':rain?'#204952':'#20695b',0,0,3200,2500)
  for(let i=0;i<19000;i++)rect(c,i%2?'#ffffff12':'#12203624',random()*3200,random()*2500,9,3)
  for(let i=0;i<2300;i++){
@@ -1637,7 +1704,11 @@ function paintRim(index,id,phase,blur,circle,polygon){
  circle(0,0,1.25,color)
  circle(0,0,.63,index===5?'#c22c49':dark)
 }
-function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wrap=0){
+function brakeLightsOn(speed){
+ // Down switches from braking to reverse once the car stops.
+ return speed>0 && isHeld('down')
+}
+function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wrap=0,braking=false){
  const ca=cos(angle),sa=sin(angle),up=Math.sqrt(1-vertical*vertical)
  function point([u,v,z]){
   return [u*ca-v*sa,(u*sa+v*ca)*vertical-z*up]
@@ -1765,6 +1836,11 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
    const pts=[]
    for(let j=0;j<16;j++)pts.push([nose,s*8+2.6*cos(j*PI/8),8+2.6*sin(j*PI/8)])
    face('#fffbd3',...pts)
+  }else if(front<0 && braking){
+   const [lx,ly]=point([tail,s*8,8.25])
+   glow(c,lx,ly,10,'#ff001aff')
+   end(tail,s*5,s*11,7,9.5,'#ff3944')
+   end(tail,s*6,s*10,7.5,9,'#fff1cc')
   }else end(endX,s*5,s*11,7,9.5,front>0?'#fffbd3':'#ff3039')
  }
  end(endX,-3,3,4,6,'#ecead6')
@@ -2136,11 +2212,11 @@ function playTheme(){
 function toggleSound(){
  _muted=!_muted
  saved.set('muted',_muted)
- $('audioToggle').textContent=_muted?'Sound off':'Sound on'
+ displayToggle('audioToggle','soundValue',!_muted)
  if(_muted){quietRoad();stopTheme(.04);roar?.stop()}
  syncIntro()
 }
-$('audioToggle').textContent=_muted?'Sound off':'Sound on'
+displayToggle('audioToggle','soundValue',!_muted)
 const fullscreenButtons=document.querySelectorAll('button.fullscreen')
 function syncFullscreen(){
  for(const button of fullscreenButtons){
@@ -2715,8 +2791,9 @@ function nightLights(c,racers,w,h,zoom,centerY){
    const dx=front?(p.id===1?32:29):-29,dy=side*8
    const u=p.sx+dx*cos(angle)-dy*sin(angle)
    const v=p.sy+(dx*sin(angle)+dy*cos(angle))*tilt-6
-   glow(c,u,v,front?22:15,front?'#fff6ceef':'#ff1835dd')
-   dot(c,front?'#fffde2':'#ff3145',u,v,2.4)
+   const stop=!front&&p.braking
+   glow(c,u,v,front?22:stop?24:15,front?'#fff6ceef':stop?'#ff001aff':'#ff1835dd')
+   dot(c,front?'#fffde2':stop?'#ffcfac':'#ff3145',u,v,stop?3:2.4)
   }
  }
  c.restore()
@@ -2792,7 +2869,7 @@ function draw(){
  const racers=bots.map((b,i)=>({...botPose(b),id:i,paint:b.color,kit:b.kit,speed:b.speed,wheels:b.wheels}))
  const rival=trial?ghostAt(ticks):null
  if(rival)racers.push({...rival,wheels:ghostWheels})
- racers.push({x,y,a,id:selected,...fleet[selected],...playerStyle(),...bodywork(),player:true,wheels:playerWheels})
+ racers.push({x,y,a,id:selected,...fleet[selected],...playerStyle(),...bodywork(),player:true,braking:state==='playing'&&count<=0&&brakeLightsOn(v),wheels:playerWheels})
  for(const p of racers)Object.assign(p,project(p))
  for(const p of racers.sort((a,b)=>a.sy-b.sy)){
   if(Math.abs(p.sx)>w/(2*zoom)+50||Math.abs(p.sy)>h/(2*zoom)+60)continue
@@ -2800,7 +2877,7 @@ function draw(){
   c.save();c.translate(p.sx,p.sy)
   if(p.ghost)c.globalAlpha=.52
   c.save();c.scale(1,tilt);c.rotate(p.a+yaw);rect(c,'#08092388',-30,-14,62,30,6);c.restore()
-  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.kit,p.wheels,p.rim??0,p.wrap)
+  car(c,p.a+yaw,p.id,p.paint,p.ghost?'#33aaca':p.player?p.shade:['#b93153','#1584aa','#ca6815'][p.id],tilt,p.kit,p.wheels,p.rim??0,p.wrap,p.braking)
   c.restore()
  }
  if(night)nightLights(c,racers,w,h,zoom,centerY)
