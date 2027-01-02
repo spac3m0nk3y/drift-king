@@ -83,9 +83,9 @@ for(let id=0;id<3;id++)for(const kit of [0,1,2,3])for(let frame=0;frame<=26;fram
 // Around both steering reversals in the music intro, no tire face should
 // be repainted outside the arch between the last clip and the hood.
 function introOverhang(t,id){
- let restored=0,overhang=0
+ let restored=0,overhang=0,wheelClip=false
  const drawing=new Proxy({
-  restore(){restored++},
+  clip(){wheelClip=true},restore(){if(wheelClip)restored++;wheelClip=false},
   fill(){
    if(restored!==2)return
    if(this.fillStyle===fleet[id].paint)restored++
@@ -109,6 +109,44 @@ for(const kit of [0,1,2,3])for(const steer of [-.54,.54]){
  car(drawing,steer>0?.8:2.4,0,fleet[0].paint,fleet[0].shade,tilt,kit,{...newWheels(),steer},5)
  assert.equal(clips,2)
  assert.equal(depth,0)
+}
+// The two visible bumper corners must meet the end panel on both sides.
+for(const id of [1,2])for(const kit of [0,1,2,3])for(const dir of [-1,1])for(const offset of [-.25,0,.25]){
+ const angle=dir*PI/2+offset,vertical=.38
+ const corners=new Set()
+ let path
+ const drawing=new Proxy({
+  beginPath(){path=[]},lineTo(x,y){path.push([x,y])},
+  fill(){
+   if(this.fillStyle!==fleet[id].shade||path.length!==4)return
+   for(const sign of [-1,1]){
+    const edge=dir>0?(id===1?28:25):-26,span=(id===1?12:13)+[0,0,1.8,3.2][kit]
+    const expected=[[edge,sign*span,11],[dir>0?(id===1?32:29):-29,sign*9,dir>0?(id===1?9.5:8):11]]
+    if(expected.every(([x,y,z])=>path.some(([u,v])=>
+     Math.abs(u-(x*cos(angle)-y*sin(angle)))<1e-6&&
+     Math.abs(v-((x*sin(angle)+y*cos(angle))*vertical-z*Math.sqrt(1-vertical**2)))<1e-6)))
+     corners.add(sign)
+   }
+  }
+ },{get:(o,k)=>o[k]??noop})
+ car(drawing,angle,id,fleet[id].paint,fleet[id].shade,vertical,kit)
+ assert.equal(corners.size,2)
+}
+// Each finish stays on the door, hood and roof across all aero levels.
+for(const id of [0,1,2])for(let kit=0;kit<4;kit++)for(let wrap=0;wrap<4;wrap++)for(const angle of [.6,2.4,-.6,-2.4]){
+ const stack=[],panels=[]
+ let color,vertices
+ const drawing=new Proxy({
+  save(){stack.push(null)},restore(){assert(stack.length);stack.pop()},
+  beginPath(){vertices=[]},lineTo(x,y){assert(Number.isFinite(x+y));vertices.push([x,y])},
+  clip(){if(vertices.length===4){stack[stack.length-1]=new Set();panels.push(stack.at(-1))}},
+  fill(){stack.at(-1)?.add(this.fillStyle);if(this.fillStyle===(id===0?'#ffcd22':id===1?'#46505a':'#d4e6ef'))color=true}
+ },{get:(o,k)=>o[k]??noop})
+ car(drawing,angle,id,fleet[id].paint,fleet[id].shade,.38,kit,null,0,wrap)
+ assert.equal(stack.length,0)
+ assert.equal(panels.length,wrap?3:0)
+ for(const colors of panels)assert(colors.has([null,'#00ebdd','#ffbd28','#ff36a7'][wrap]))
+ if(angle>0)assert(color)
 }
 assert.equal(NAME,'marathon-drift')
 storage.set(legacyPrefix+'compat','42')

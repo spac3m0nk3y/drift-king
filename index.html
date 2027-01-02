@@ -350,7 +350,7 @@ body:has(#gymMenu.show) #hud{display:none}
 </div></section>
 <section id="garage" class="screen">
 <div class="bay"><div><b id="event"></b><h1 id="model"></h1><p id="spec"></p></div>
-<div><button id="pick0">Toyota AE86</button> <button id="pick1">Nissan 240Z</button> <button id="pick2">Mazda RX-7</button>
+<div><button id="pick0">Toyota AE86</button> <button id="pick1">Nissan Z</button> <button id="pick2">Mazda RX-7</button>
 <p>Select car</p><span class="mods"><button id="openPaint">Paint</button> <button id="openWheels">Wheels</button> <button id="preview"></button></span> <button id="back"><span class="desktop">Esc / </span>Back</button></div></div>
 <div class="shop mods">
 <b id="wallet"></b><p id="receipt" role="status"></p>
@@ -1558,7 +1558,7 @@ function update(dt){
 const tilt=1/Math.sqrt(3),yaw=PI/4
 const fleet=[
  {name:'Toyota AE86',paint:'#f4f6fa',shade:'#adb6c5',spec:'Balanced  /  Quick turn-in',speed:520,turn:2.22,grip:3.4},
- {name:'Nissan 240Z',paint:'#ff8735',shade:'#c4431b',spec:'Long slides  /  Loose rear',speed:530,turn:2.12,grip:2.85},
+ {name:'Nissan Z',paint:'#ff8735',shade:'#c4431b',spec:'Long slides  /  Loose rear',speed:530,turn:2.12,grip:2.85},
  {name:'Mazda RX-7',paint:'#ff395b',shade:'#b0143b',spec:'High speed  /  Strong grip',speed:565,turn:2.03,grip:3.85}
 ]
 const circuits=['Sunset Pines','Copper Bend','Twin Lakes','Cedar Run','Red Rock Pass','Granite Loop','Viper Valley','Switchback Ridge','Black Peak','Crown Circuit']
@@ -1800,22 +1800,23 @@ $('nextRace').onclick=$('race').onclick=()=>{_unlockSound();startRound()}
 choose(selected)
 // Share the same rim geometry between the shop thumbnails and projected wheels.
 function paintRim(index,id,phase,blur,circle,polygon){
- const design=rims[index],color=design.color??(id===1?'#f7ca79':'#e5edf4')
- const radius=index?4.9:4,dark='#101622'
+ const design=rims[index],color=design.color??(id===1?'#606979':id===0?'#434b56':'#e5edf4')
+ const radius=index?4.9:id===1?4.55:4,dark='#101622'
  circle(0,0,tireRadius,dark)
  circle(0,0,radius,index===2||index===5?'#eef4ff':color)
  circle(0,0,radius-.65,dark)
  if(blur)circle(0,0,radius-.65,'rgba(192,204,224,'+blur*.48+')')
  const point=(t,r)=>[r*cos(t),r*sin(t)]
- for(let i=0;i<design.spokes;i++){
-  const t=phase+i*2*PI/design.spokes
+ const spokes=index?design.spokes:id===1?10:id===2?5:8
+ for(let i=0;i<spokes;i++){
+  const t=phase+i*2*PI/spokes
   if(index>=4){
    for(const side of [-1,1]){
     const tip=t+side*(index===4?.26:.15)
     polygon(color,point(t-.14,1),point(tip-.065,4.5),point(tip+.065,4.5),point(t+.14,1))
    }
   }else{
-   const width=[.175,.23,.34,.12][index],bend=index===2?.36:0
+   const width=id===1&&!index?.093:[.175,.23,.34,.12][index],bend=index===2?.36:0
    polygon(color,point(t-.3,1),point(t+bend-width,radius-.4),point(t+bend+width,radius-.4),point(t+.3,1))
   }
  }
@@ -1901,7 +1902,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
  }
  const side=ca>=0?1:-1,front=sa>=0?1:-1
  const panda=id===0,zcar=id===1,rx=id===2
- const nose=zcar?32:29,tail=-29,width=rx?13:12,roof=panda?21:zcar?18:17
+ const nose=zcar?32:29,tail=-29,width=rx?13:12,roof=panda?19:zcar?18:17
  const dark='#101622',glass='#233852'
  function panel(x1,x2,z1,z2,color,y=side*width){
   face(color,[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2])
@@ -1967,66 +1968,175 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
  const frontAxle=zcar?20:18
  // Draw the tires behind the body first for the silhouette below the bumpers.
  for(const s of [-side,side])wheel(frontAxle,s,'below')
- // Sills, belt line, bumpers and inset lights.
- panel(tail,nose,2,11,shade)
- panel(tail,nose,2,panda?7:3,dark)
- panel(tail,nose,10,11,paint)
- panel(-8,11,4,10,'#00000020')
- if(wrap)graphic((u,v)=>[-19+39*u,side*width,4.9+6*v],true)
- panel(-8,-5,9,9.6,dark)
  const endX=front>0?nose:tail
- end(endX,-width,width,2,11,shade)
- end(endX,-width,width,2,panda?7:4,dark)
- end(endX,-width+1,width-1,6,10,dark)
- for(const s of [-1,1]){
-  if(zcar&&front>0){
-   const pts=[]
-   for(let j=0;j<16;j++)pts.push([nose,s*8+2.6*cos(j*PI/8),8+2.6*sin(j*PI/8)])
-   face('#fffbd3',...pts)
-  }else if(front<0 && braking){
-   const [lx,ly]=point([tail,s*8,8.25])
-   glow(c,lx,ly,10,'#ff001aff')
-   end(tail,s*5,s*11,7,9.5,'#ff3944')
-   end(tail,s*6,s*10,7.5,9,'#fff1cc')
-  }else end(endX,s*5,s*11,7,9.5,front>0?'#fffbd3':'#ff3039')
+ const span=width+flare
+ // Clip projecting flame tips and stripes to the painted panel.
+ function panelGraphic(surface,door=false){
+  if(!wrap)return
+  c.save()
+  c.beginPath()
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]])c.lineTo(...point(surface(u,v)))
+  c.closePath();c.clip()
+  graphic(surface,door)
+  c.restore()
  }
- end(endX,-3,3,4,6,'#ecead6')
- // Molded skirts and a deeper bumper, then flared arches and a splitter.
- if(kit){
-  const y=side*(width+flare)
-  panel(tail,nose,1,5,shade,y)
-  panel(tail,nose,1,1.8,dark,y)
-  face(paint,[-13,y,1.8],[12,y,1.8],[14,y,5],[-10,y,3])
-  const lip=endX+front*(kit===3?3:1)
-  const span=width+flare
-  deck(Math.min(lip,endX),Math.max(lip,endX),span,2,dark)
-  end(lip,-span,span,1,2,dark)
-  end(endX,-span,span,2,6,paint)
-  face(dark,[endX,-7,2],[endX,7,2],[endX,6,5.6],[endX,-6,5.6])
-  for(const s of [-1,1]){
-   end(endX,s*8,s*(span-1),2.5,5,dark)
-   if(kit===3)end(lip,s*7,s*span,1,1.5,lime)
+ // Shared lens tint continues over the hood, nose and bumper chamfer.
+ const zLens='#92b2c5'
+ const shoulder=zcar?28:25,noseHeight=zcar?9.5:8
+ if(!panda){
+  const y=side*span
+  deck(-26,shoulder,span,sill,shade)
+  // Draw both lips beneath the body so they stay attached through side views.
+  if(kit)for(const dir of [-1,1]){
+   const edge=dir>0?shoulder:-26,lip=(dir>0?nose:tail)+dir*[0,.8,1.5,3][kit]
+   face(dark,[edge,-span,1.8],[lip,-10,1.8],[lip,10,1.8],[edge,span,1.8])
+   for(const sign of [-1,1]){
+    if(sign*ca*Math.abs(lip-edge)+(span-10)*dir*sa<=0)continue
+    face(dark,[edge,sign*span,1],[lip,sign*10,1],[lip,sign*10,1.8],[edge,sign*span,1.8])
+   }
+   if(dir!==front)continue
+   end(lip,-10,10,1,1.8,kit===1?paint:dark)
+   if(kit===3)end(lip,-10,10,1,1.35,lime)
+   if(dir<0&&kit>=2)for(const v of [-7,-4,0,4,7])
+    panel(lip,tail,.6,2.5,dark,v)
   }
-  if(kit>=2){
-   for(const axle of [-18,zcar?20:18]){
-    panel(axle-8,axle+8,3,8,shade,y)
-    for(let j=0;j<8;j++){
-     const arch=(k,r,w)=>[axle+r*cos(k*PI/8),w,5+r*sin(k*PI/8)]
-     face(paint,arch(j,8,side*width),arch(j+1,8,side*width),arch(j+1,7,y),arch(j,7,y))
-     face(shade,arch(j,7,y),arch(j+1,7,y),arch(j+1,6,y),arch(j,6,y))
+  panel(-26,shoulder,sill,11,shade,y)
+  panel(-26,shoulder,sill,2.55,dark,y)
+  face(paint,[-26,y,9],[-12,y,8],[10,y,8.7],[shoulder,y,7],[shoulder,y,11],[-26,y,11])
+  face('#ffffff55',[-24,y,10.3],[-10,y,9],[12,y,9.4],[24,y,10],[10,y,9.75],[-10,y,9.3])
+  face('#ffffff24',[-11,y,3],[10,y,3],[7,y,4.5],[-7,y,4])
+  if(kit){
+   face(paint,[-12,y,1.8],[12,y,1.8],[12,y,4],[-8,y,2.9],[-12,y,5])
+   if(kit>=2)face(dark,[-11,y,3],[-8,y,3.4],[-5,y,5],[-11,y,6])
+   if(kit===3)panel(-12,12,1.3,1.85,lime,y)
+  }
+  panelGraphic((u,v)=>[-13+26*u,y,4.5+6.2*v],true)
+  if(zcar){
+   panel(-10,-7,9,9.55,'#adb7c4',y)
+   face(paint,[-11,y,2.6],[13,y,2.6],[11,y,3.7],[-8,y,3])
+   face('#ffffff46',[-9,y,3],[10,y,3],[12,y,3.55],[-7,y,3.5])
+  }else panel(9,11,8.9,9.6,'#ffb658',y)
+  // Each chamfer faces partly forward or aft, so both can face the camera.
+  for(const dir of [-1,1])for(const sign of [-1,1]){
+   const x=dir>0?shoulder:-26,h=dir>0?noseHeight:11,tip=dir>0?nose:tail
+   if(Math.abs(tip-x)*sign*ca+(span-9)*dir*sa<=0)continue
+   const corner=(v,z)=>[x+(tip-x)*v,sign*(span+(9-span)*v),z]
+   face(shade,corner(0,sill),corner(1,sill),corner(1,h),corner(0,11))
+   face(paint,corner(0,7),corner(1,h-1.4),corner(1,h),corner(0,11))
+   if(kit===3&&dir>0)for(const z of [4,5.5])
+    face(dark,corner(.05,z+1),corner(.85,z),corner(.1,z))
+   face(dark,corner(0,sill),corner(1,sill),corner(1,2.55),corner(0,2.55))
+  }
+  end(endX,-9,9,2,front>0?noseHeight:11,shade)
+  end(endX,-9,9,sill,2.55,dark)
+  if(zcar){
+   if(front>0){
+    end(nose,-9,9,7,9.5,paint)
+    end(nose,-7,7,2.65,8.2,dark)
+    for(const z of [3.4,4.35,5.3,6.25,7.2])end(nose,-6.8,6.8,z,z+.22,'#46505a')
+    for(const v of [-5,-3,-1,1,3,5])end(nose,v-.1,v+.1,3,8,'#303943')
+    end(nose,-2,2,3,4.8,'#080b11')
+    end(nose,-.65,.65,8.55,9.1,'#c4c8d0')
+   }else{
+    end(tail,-9,9,6.5,10.6,dark)
+    for(const sign of [-1,1]){
+     if(braking)glow(c,...point([tail,sign*6,8.5]),10,'#ff001aff')
+     for(const z of [7.3,8.8])end(tail,sign*3,sign*8.7,z,z+.85,braking?'#ffaaa0':'#f22b39')
+     end(tail,sign*6,sign*8,2.4,3.5,'#929ca6')
     }
    }
-   face(dark,[-10,y,4],[-7,y,4],[-3,y,7],[-10,y,6])
-   if(kit===3){
-    panel(-12,12,1.6,2.2,lime,y)
-    for(const h of [3,5])face(dark,[nose-5,y,h],[nose+2,y,h-1],[nose-1,y,h+1])
+  }else{
+   if(front>0){
+    end(nose,-9,9,6,8,paint)
+    const intake=kit>=2?6:4.6
+    face(dark,[29,-intake,2.6],[29,intake,2.6],[29,5.5,5.4],[29,-5.5,5.4])
+    if(kit>=2)for(const z of [3,3.5,4])end(nose,-5,5,z,z+.2,'#667988')
+    end(nose,-2.4,2.4,4.6,6.8,dark)
+    end(nose,-1.6,1.6,5.5,5.9,'#ccd9e4')
+   }else end(tail,-9,9,6.7,10.5,dark)
+   for(const sign of [-1,1]){
+    const lens=(v,z,r,color)=>face(color,...Array.from({length:12},(_,i)=>
+     [endX,sign*v+r*cos(i*PI/6),z+r*sin(i*PI/6)]))
+    if(front>0){
+     face(dark,[29,sign*5.7,2.9],[29,sign*8.7,2.9],[29,sign*9,5.3],[29,sign*6.3,5.3])
+     lens(7,4.1,.73,'#adc1cc')
+     lens(7,4.3,.38,'#fffdeb')
+    }else{
+     if(braking)glow(c,...point([tail,sign*6,8.5]),10,'#ff001aff')
+     for(const v of [4.5,7.2])lens(v,8.5,1.12,braking?'#ff9290':'#de243c')
+    }
    }
   }
+  if(front<0)end(tail,-3,3,4,6,'#ecead6')
+ }else{
+  // Trueno two-tone body. The upper fender follows the bonnet to the grille.
+  const y=side*span
+  panel(tail,nose,sill,7,shade,y)
+  panel(tail,nose,sill,5.3,dark,y)
+  panel(tail,nose,5.3,6.15,paint,y)
+  panel(tail,nose,6.15,7,dark,y)
+  face(paint,[tail,y,7],[nose,y,7],[nose,y,9.4],[24,y,11],[tail,y,11])
+  panel(tail,24,10.45,11,'#ffffff55',y)
+  panel(25,28.7,7.2,8.4,'#ee812b',y)
+  panel(-9,-6,9.5,10.2,dark,y)
+  for(const x of [-10,11])panel(x,x+.15,5.3,10.9,'#00000055',y)
+  if(wrap)panelGraphic((u,v)=>[-12+25*u,y,6.95+3.9*v],true)
+  else if(Math.abs(ca)>.12){
+   c.save()
+   c.transform(side*ca,side*sa*vertical,0,up,...point([1,y,8.65]))
+   c.fillStyle=dark;c.textAlign='center';c.textBaseline='middle'
+   c.font='bold 1.45px "Yu Gothic", sans-serif'
+   c.fillText('藤原とうふ店（自家用）',0,0,16)
+   c.restore()
+  }
+  if(kit){
+   panel(-13,13,1.65,3.2,kit===1?shade:paint,y)
+   const lip=endX+front*(kit===3?2.5:1)
+   deck(Math.min(lip,endX),Math.max(lip,endX),span,1.8,dark)
+   panel(Math.min(lip,endX),Math.max(lip,endX),1,1.8,dark,y)
+   end(lip,-span,span,1,1.8,kit===3?lime:dark)
+   if(kit>=2)face(dark,[-11,y,3],[-8,y,3],[-4,y,5],[-11,y,5])
+   if(kit===3)panel(-12,12,1.3,1.8,lime,y)
+  }
+  end(endX,-span,span,sill,front>0?9.4:11,dark)
+  end(endX,-span,span,5.3,6.15,paint)
+  if(front>0){
+   end(nose,-span,span,8.5,9.4,'#394657')
+   for(const z of [6.7,7.45,8.2])end(nose,-7,7,z,z+.12,'#526171')
+   end(nose,-2,2,7,8,dark)
+   c.save()
+   c.transform(sa,-ca*vertical,0,up,...point([nose,0,7.5]))
+   c.fillStyle='#edf4fa';c.textAlign='center';c.textBaseline='middle'
+   c.font='bold .85px Arial'
+   c.fillText('TRUENO',0,0,3.8)
+   c.restore()
+   for(const sign of [-1,1]){
+    end(nose,sign*8,sign*11,6.6,7.9,'#e97425')
+    end(nose,sign*5.2,sign*8.7,2.45,4.85,'#39404a')
+    end(nose,sign*5.6,sign*8.3,2.8,4.5,'#ffcd22')
+    end(nose,sign*5.8,sign*8,4,4.4,'#fff7a2')
+   }
+  }else{
+   end(tail,-span,span,10,11,paint)
+   for(const sign of [-1,1]){
+    if(braking)glow(c,...point([tail,sign*8,8.25]),10,'#ff001aff')
+    end(tail,sign*4,sign*11,7,9.5,braking?'#ff3944':'#c82233')
+    end(tail,sign*9,sign*11,8.4,9.5,'#ff9133')
+    if(braking)end(tail,sign*6,sign*10,7.5,9,'#fff1cc')
+   }
+  }
+  end(endX,-3,3,2.5,5,'#e8eddf')
+  end(endX,-2,2,3.3,3.7,'#435553')
  }
  // Project each wheel opening onto the visible fender. The body covers the
  // inboard part of the wheel everywhere except inside this arch.
  for(const axle of [-18,frontAxle]){
   const y=side*(width+flare),radius=kit>=2?6:6.55
+  {
+   const arc=(i,r)=>[axle+r*cos(i*PI/16),y,4.3+r*sin(i*PI/16)]
+   for(let i=0;i<16;i++)
+    face(panda&&kit>=2?dark:i<3||i>12?shade:paint,arc(i,radius),arc(i+1,radius),arc(i+1,7.15),arc(i,7.15))
+  }
   c.save()
   c.beginPath()
   c.moveTo(...point([axle-radius,y,-7]))
@@ -2044,31 +2154,100 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
  function deck(l,r,w,z,color){
   face(color,[l,-w,z],[l,w,z],[r,w,z],[r,-w,z])
  }
- const back=zcar?-27:-25,hood=zcar?8:15,rear=panda?-15:-12,top=zcar?-2:4
- deck(tail,nose,width,11,paint)
- deck(tail,nose,width-.8,11.02,'#ffffff13')
- if(wrap&&kit<2)graphic((u,v)=>[hood+(nose-hood)*u,(2*v-1)*(width-1),11.04])
- for(const s of [-1,1]){
-  const y=s*(width-2)
-  face(zcar?'#ffffff50':'#00000025',[nose-2,y,11],[nose-2,y-s*4,11],[nose-7,y-s*4,11],[nose-7,y,11])
- }
- if(kit>=2){
-  const start=zcar?9:15
-  deck(start,nose-1,width-2,11.1,kit===3?'#262e40':shade)
-  if(wrap)graphic((u,v)=>[start+(nose-1-start)*u,(2*v-1)*(width-2),11.1])
-  for(let j=0;j<3;j++){
-   const u=start+2+j*2.4
-   face(dark,[u,-6,11],[u,6,11],[u+1.5,5,11],[u+1.5,-5,11])
-   if(kit===3)deck(u,u+.35,6,11,'#687589')
+ const back=rx?-23:panda?-27:-25,hood=zcar?10:12,rear=panda?-14:rx?-10:-12,top=zcar?0:3
+ if(!panda){
+  deck(-26,shoulder,span,11,paint)
+  face(paint,[-26,-span,11],[-29,-9,11],[-29,9,11],[-26,span,11])
+  const slope=(11-noseHeight)/(nose-shoulder),showNose=sa*up*slope+vertical>0
+  const bonnet=(x,y)=>[x,y,11-slope*Math.max(0,x-shoulder)]
+  if(showNose)
+   face(paint,bonnet(shoulder,-span),bonnet(nose,-9),bonnet(nose,9),bonnet(shoulder,span))
+  if(kit>=2)deck(hood,shoulder,9,11,kit===3?'#262e40':shade)
+  panelGraphic((u,v)=>bonnet(hood+(shoulder-hood)*u,(2*v-1)*8.8))
+  for(const sign of [-1,1]){
+   const patch=(color,...pts)=>face(color,...pts.map(([x,y])=>bonnet(x,sign*y)))
+   for(const x of [-18,frontAxle]){
+    const ridge=[[-7,13,11],[-3,12,11.8],[1,11.5,12],[4,12,11.7],[7,13,11]]
+     .map(([dx,y,z])=>[x+dx,sign*(y+flare+width-13),z])
+    face(paint,...ridge,[x,sign*9,11])
+    face('#ffffff38',...ridge,[x,sign*9,11])
+   }
+   if(kit>=2)for(const x of [13,15,17]){
+    patch(dark,[x,6],[x,8.7],[x+1.2,8.4],[x+.8,6])
+    if(kit===3)patch('#687589',[x,6],[x,8.7],[x+.25,8.7],[x+.25,6])
+   }
+   if(zcar){
+    patch('#ffffff44',[10,5],[20,4.5],[28,5.4],[20,5.1])
+    patch('#00000025',[10,5],[20,4.5],[28,5.4],[20,4.2])
+    patch(dark,[24,span-1],[26,span],[28,span],[28,7],[26,8])
+    patch(zLens,[24.65,span-1],[26,span-.32],[28,span-.32],[28,7.4],[26,8.4])
+    patch('#e4fbff',[25,span-1.5],[27.7,span-1],[27.7,span-1.6])
+    // Sweep one continuous lens around the bumper instead of joining
+    // separate polygons at the lowest point of the headlight.
+    const showCorner=4*sign*ca+(span-9)*sa>0
+    if(showNose||showCorner){
+     const at=(x,y,z)=>point([x,sign*y,z])
+     function lens(color,inset){
+      const outer=at(28,span-inset,11),inner=at(28,7+inset,11)
+      const tip=at(31.9-inset,9.1,9.55)
+      c.beginPath()
+      c.moveTo(...outer)
+      if(showCorner){
+       c.bezierCurveTo(...at(29.5,span-.38*(span-9),8.1+inset),
+        ...at(31.1-inset,9.75,8.05+inset),...(showNose?at(31.7-inset,9,8.5+inset):tip))
+      }else c.lineTo(...tip)
+      if(showNose){
+       c.bezierCurveTo(...at(32.3-inset,8.25,8.95+inset),
+        ...at(31.5-inset,6.2+inset,9.7),...inner)
+      }else c.lineTo(...at(28,span,11))
+      c.closePath();c.fillStyle=color;c.fill()
+     }
+     lens(dark,0)
+     lens(zLens,.36)
+     if(showCorner){
+      c.beginPath()
+      c.moveTo(...at(29,span-.25*(span-9),9.6))
+      c.quadraticCurveTo(...at(30,10,8.55),...at(31.05,9.5,8.85))
+      c.quadraticCurveTo(...at(30,10,9.05),...at(29,span-.25*(span-9),9.6))
+      c.fillStyle='#e4fbff';c.fill()
+     }
+    }
+    continue
+   }
+   patch('#ffffff25',[12,6],[20,4.7],[25,4],[20,5.3])
+   patch('#00000055',[20,6],[21,10],[24,10.6],[25,9.8],[25,5.4])
+   patch(paint,[20.3,6.2],[21.2,9.8],[24,10.35],[24.8,9.6],[24.8,5.65])
+   if(showNose){
+    patch(dark,[26,10.8],[26.3,6.5],[28,5],[28,9])
+    patch('#d4e6ef',[26.4,10],[26.6,6.8],[27.6,5.8],[27.5,9])
+    patch('#fffce1',[26.6,9],[26.8,7],[27.3,6.5],[27.2,8.7])
+   }
+  }
+ }else{
+  deck(tail,24,span,11,paint)
+  deck(hood,24,10,11,'#253242')
+  face('#475867',[hood,-9,11],[hood,-3,11],[24,1,11],[24,-5,11])
+  panelGraphic((u,v)=>[hood+12*u,(2*v-1)*9.8,11])
+  if(kit>=2)for(const sign of [-1,1])for(const x of [14,16,18])
+   face(dark,[x,sign*6,11],[x,sign*9,11],[x+.8,sign*9,11],[x+.8,sign*6,11])
+  if(vertical+.32*sa*up>0){
+   const slope=(x,y)=>[x,y,11-.32*(x-24)]
+   face(paint,slope(24,-span),slope(24,span),slope(29,span),slope(29,-span))
+   face('#253242',slope(24,-10),slope(24,10),slope(29,10),slope(29,-10))
+   for(const sign of [-1,1]){
+    const lid=(x,y)=>slope(x,sign*y)
+    face(dark,lid(24,5),lid(24,10.5),lid(29,10.5),lid(29,5))
+    face('#3b4d60',lid(24.3,5.3),lid(24.3,10.2),lid(28.7,10.2),lid(28.7,5.3))
+   }
   }
  }
- const w=width-1,t=w-2
+ const w=rx?11:width-1,t=rx?8:w-2
  function mirror(s){
   // Local coordinates run forward, out from the door, and up from the beltline.
   const mount=hood-(panda?4:5)
   const scale=.8
   const at=(x,y,z)=>[mount+x*scale,s*(w+y*scale),11+z*scale]
-  const shell=panda?dark:paint
+  const shell=rx?paint:dark
   face(dark,at(-1,0,0),at(1,0,0),at(.4,3,2.6),at(-1,3,2.6))
   face('#444f64',at(.4,0,1.25),at(.9,0,.3),at(.4,3,2.6),at(-.4,3,2.6))
   // Beveled housing with a dark seal around the rear-facing glass.
@@ -2080,7 +2259,7 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
    const dy=outline[j][0]-outline[i][0],dz=outline[j][1]-outline[i][1]
    const a=back[i],b=cap[i]
    if((dz*s*ca*up-dy*vertical)*2.7*scale+sa*up*(dy*(b[2]-a[2])-dz*s*(b[1]-a[1]))<=0)continue
-   face(i===4?(panda?'#586375':paint):panda?'#202739':shade,a,back[j],cap[j],b)
+   face(i===4?(!rx?'#586375':paint):!rx?'#202739':shade,a,back[j],cap[j],b)
   }
   if(front>0)face(shell,...cap)
   else{
@@ -2103,11 +2282,32 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
   if(s*ca*up*(roof-11)+vertical*(w-t)<=0)continue
   const edge=(u,z)=>[u,s*(w-(w-t)*(z-11)/(roof-11)),z]
   face(shade,edge(back,11),edge(hood,11),edge(top,roof),edge(rear,roof))
-  face(dark,edge(back+3,12),edge(hood-2,12),edge(top-.5,roof-1),edge(rear+1,roof-1))
-  face(glass,edge(-6,12),edge(hood-3,12),edge(top-1,roof-1),edge(-6,roof-1))
+  if(zcar){
+   face(dark,edge(-24,11),edge(10,11),edge(0,18),edge(-12,18))
+   face(glass,edge(-11,11.6),edge(8,11.6),edge(-.6,17.3),edge(-10,17.3))
+   face('#50667a',edge(-8,11.6),edge(5,11.6),edge(-1,17.3),edge(-4,17.3))
+   face(glass,edge(-21,11.7),edge(-12,11.7),edge(-11.2,17))
+   face('#c9cfd5',edge(-25,11),edge(-12,18),edge(0,18),edge(-12,17.5))
+   continue
+  }
+  if(rx){
+   face(paint,edge(-15,14.7),edge(-10,17),edge(3,17),edge(8,13.6),
+    edge(3,16.3),edge(1,16.7),edge(-8,16.7),edge(-11,16))
+   face(dark,edge(-18,11.2),edge(11,11.2),edge(2.5,16.65),edge(-9.6,16.65),edge(-13,15))
+   face(glass,edge(-10,11.6),edge(9,11.6),edge(2,16.2),edge(-8.5,16.2))
+   face('#527793',edge(-5,11.6),edge(5,11.6),edge(1,16.2),edge(-2,16.2))
+   face(glass,edge(-16,11.6),edge(-11,11.6),edge(-10,15.8),edge(-12,14.8))
+   continue
+  }
+  face(paint,edge(back,11),edge(hood,11),edge(top,roof),edge(rear,roof))
+  face(dark,edge(-25,11.6),edge(-10,11.6),edge(-10,18.3),edge(-14,18.3))
+  face(glass,edge(-23,12.2),edge(-10.7,12.2),edge(-10.7,17.6),edge(-14,17.6))
+  face(dark,edge(-9,11.6),edge(10.6,11.6),edge(2.6,18.3),edge(-9,18.3))
+  face(glass,edge(-8.4,12.2),edge(9,12.2),edge(2.3,17.6),edge(-8.4,17.6))
+  face('#45627c',edge(-6,12.2),edge(-2,12.2),edge(2,17.6),edge(-2,17.6))
  }
- deck(rear,top,t,roof,paint)
- if(wrap)graphic((u,v)=>[rear+(top-rear)*u,(2*v-1)*t,roof])
+ deck(rear,top,t,roof,zcar?dark:paint)
+ if(wrap)panelGraphic((u,v)=>[rear+(top-rear)*u,(2*v-1)*t,roof])
  deck(rear,top,t-.7,roof,'#ffffff22')
  mirror(side)
  if(kit===3){
@@ -2128,16 +2328,26 @@ function car(c,angle,id,paint,shade,vertical=tilt,kit=0,spin=null,rimIndex=0,wra
   end(front>0?-27:-34,-17,17,23,24,'#4f586d')
   endplate(side*17)
  }else if(kit===2){
-  for(const y of [-11,11])panel(-29,-25,11,18,shade,y)
+  for(const y of panda?[-11,11]:[-9,9])panel(-29,-25,11,18,shade,y)
   deck(-31,-25,14,18,paint)
   end(front>0?-25:-31,-14,14,16.5,18,shade)
- }else if(kit===1&&!rx){
+ }else if(kit===1&&rx){
+  for(const y of [-9,9])face(shade,[-28,y,11],[-24,y,11],[-27,y,16],[-30,y,16])
+  end(-28+2*front,-12,12,15,16,shade)
+  deck(-30,-26,12,16,paint)
+  deck(-30,-29,12,16,dark)
+ }else if(kit===1&&zcar){
+  face(dark,[-30,-10,12.3],[-30,10,12.3],[-26,span,11],[-26,-span,11])
+  if(front<0)end(-30,-10,10,11,12.3,dark)
+ }else if(kit===1){
   deck(-31,-26,width,13,paint)
   end(front>0?-26:-31,-width,width,11,13,shade)
  }else if(rx){
-  for(const y of [-7,7])panel(-27,-25,11,16,shade,y)
-  deck(-29,-25,13,16,paint)
-  end(-27+2*front,-13,13,15,16,shade)
+  for(const y of [-10,10])
+   face(shade,[-27,y,11],[-24,y,11],[-26,y,15],[-29,y,15])
+  end(-27.5+1.5*front,-11,11,14.2,15,shade)
+  deck(-29,-26,11,15,paint)
+  deck(-29,-28.6,11,15,'#ffffff55')
  }
 }
 const stamp=t=>(t/120).toFixed(3)+' s'
